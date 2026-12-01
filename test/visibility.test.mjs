@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import {
   iconVisibility, hydroFromSurfaceRates, esatWater, rhIcon,
   visibilityRequestVars, columnFromHourly, visibilitySeries, VIS_N_LEVELS, precipLevelVars,
+  diagnoseVisibility, precipFitFor, PRECIP_FIT,
 } from "../src/visibility.js";
 
 const fx = JSON.parse(readFileSync(new URL("./fixtures/vis-brocken-d2.json", import.meta.url)));
@@ -143,4 +144,15 @@ test("precipLevelVars nur für ICON-D2, unterste drei Flächen", () => {
   const col = columnFromHourly({ time: ["2026-11-10T00:00"], rain_water_level65: [0.1] }, 65);
   near(col.qr[0][0], 1e-4, 1e-9, "g/kg -> kg/kg");
   assert.ok(!Number.isFinite(col.qs[0][0])); // nicht abgefragt -> Ersatz
+});
+
+test("vSnow je Modell: ICON-EU 0,45, sonst PRECIP_FIT", () => {
+  assert.equal(precipFitFor("icon_eu").vSnow, 0.45);
+  assert.equal(precipFitFor("icon_d2"), PRECIP_FIT);
+  assert.equal(precipFitFor(undefined), PRECIP_FIT);
+  const { levels } = simpleColumn({ rh: 50 });
+  const at = { cosZenith: 1, snow: 1 };
+  const eu = diagnoseVisibility(levels, { ...at, model: "icon_eu" });
+  const d2 = diagnoseVisibility(levels, { ...at, model: "icon_d2" });
+  near(eu.beta.s / d2.beta.s, 0.2 / 0.45, 1e-9, "beta_s ~ 1/vSnow");
 });

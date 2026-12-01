@@ -54,7 +54,20 @@ export const SUBGRID_FIT = Object.freeze({ a: 0.012, b: 2.0, c: 0.5 });
 // Größe, keine echte Fallgeschwindigkeit: aus zwei Wintern ICON-Sicht
 // (Historie-Archiv) geschätzt, Kompromiss für D2 und EU, Streuung groß.
 // vGraupel bleibt Platzhalter.
+// vSnow je Modell (Schlussauswertung 01.12.2026, docs/SICHTWEITE.md 1.9):
+// vSnow gilt nur, wo qs auf den Flächen fehlt. ICON-EU: 0,45 (Median
+// calc/ICON in Schneestunden ≈ 1). ICON-D2 ohne qs (Fallback-Server) und
+// alle übrigen: 0,2 -- dort gleicht der zu kleine Wert das fehlende
+// subskalige Wolkenwasser bei Schneefall aus. Physikalisch aus qs und
+// Bodenrate (D2) wären es ≈ 0,6 m/s.
 export const PRECIP_FIT = Object.freeze({ rainFactor: 1.0, vSnow: 0.2, vGraupel: 2.0 });
+export const VSNOW_BY_MODEL = Object.freeze({ icon_eu: 0.45 });
+
+/** Niederschlags-Ersatzparameter für ein Modell (`PRECIP_FIT` mit vSnow je Modell). */
+export function precipFitFor(modelKey) {
+  const vSnow = VSNOW_BY_MODEL[modelKey];
+  return vSnow == null ? PRECIP_FIT : { ...PRECIP_FIT, vSnow };
+}
 
 const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
 
@@ -325,15 +338,17 @@ export function columnFromHourly(hourly, nLevels) {
  * @param {object[]} levels  wie bei `iconVisibility()` (von unten, SI, clc 0–1)
  * @param {object} at  `{ time (ms), lat, lon }` oder `{ cosZenith }`, dazu
  *   `rain` und `snow` als Raten [mm/h Wasseräquivalent] zur Zeit t
- *   (empfohlen: min(Summe bis t, Summe ab t), s. docs/SICHTWEITE.md 1.6)
+ *   (empfohlen: min(Summe bis t, Summe ab t), s. docs/SICHTWEITE.md 1.6),
+ *   optional `model` (z. B. "icon_eu") für die Ersatzparameter je Modell
+ *   (`precipFitFor`); ohne Angabe die Standardwerte `PRECIP_FIT`
  * @returns {ReturnType<typeof iconVisibility> | null}  null, wenn die Flächen
  *   nicht bis über 540 m reichen
  */
-export function diagnoseVisibility(levels, { time, lat, lon, cosZenith, rain = 0, snow = 0 } = {}) {
+export function diagnoseVisibility(levels, { time, lat, lon, cosZenith, rain = 0, snow = 0, model } = {}) {
   try {
     return iconVisibility({
       levels, time, lat, lon, cosZenith,
-      hydro: hydroFromSurfaceRates({ rain, snow }),
+      hydro: hydroFromSurfaceRates({ rain, snow }, precipFitFor(model)),
     }, { variant: 3, subgrid: SUBGRID_FIT });
   } catch {
     return null;
@@ -354,11 +369,13 @@ export function diagnoseVisibility(levels, { time, lat, lon, cosZenith, rain = 0
  *   `rain` (mm, Summe der Vorstunde, gitterskalig = Open-Meteo `rain`) und
  *   `snowfall` (cm, Open-Meteo `snowfall`). Fehlen sie, zählt kein
  *   Niederschlag.
- * @param {{ lat: number, lon: number }} pos  für den Sonnenstand
+ * @param {{ lat: number, lon: number, model?: string }} pos  für den
+ *   Sonnenstand; `model` (z. B. "icon_eu") wählt die Ersatzparameter je
+ *   Modell (`precipFitFor`), wichtig für ICON-EU (Schnee ohne qs)
  * @returns {{ vis: number[], visRh: number[], visHydro: number[],
  *   limitedBy: (string|null)[] }}  Sicht in m, NaN wo Eingänge fehlen
  */
-export function visibilitySeries(col, surface = {}, { lat, lon }) {
+export function visibilitySeries(col, surface = {}, { lat, lon, model }) {
   const n = col.time.length;
   const nl = Math.min(col.t.length, VIS_N_LEVELS);
   const out = { vis: [], visRh: [], visHydro: [], limitedBy: [] };
@@ -394,7 +411,7 @@ export function visibilitySeries(col, surface = {}, { lat, lon }) {
       // ISO-String (Open-Meteo-Default, UTC ohne Zonenangabe)
       time: typeof ti === "number" ? ti * 1000
         : Date.parse(/Z$|[+-]\d\d:?\d\d$/.test(ti) ? ti : `${ti}Z`),
-      lat, lon, rain: rateAt(rain, i), snow: rateAt(snow, i, 1 / 0.7),
+      lat, lon, model, rain: rateAt(rain, i), snow: rateAt(snow, i, 1 / 0.7),
     }) : null;
     out.vis.push(r ? r.vis : NaN);
     out.visRh.push(r ? r.visRh : NaN);

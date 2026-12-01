@@ -1,4 +1,4 @@
-# Sichtweite: eigene Parametrisierung (Arbeitsstand)
+# Sichtweite: eigene Parametrisierung (Stand 01.12.2026)
 
 Hintergrund: Der DWD entfernt VIS nach dem 30.11.2026 aus den
 ICON-Open-Data-Lieferungen (s. `tools/vis-archive/README.md`). Ziel ist eine
@@ -8,8 +8,9 @@ es sie gibt.
 
 Dieses Dokument hält zuerst fest, **wie ICON selbst die Sicht berechnet**,
 weil das die Referenz ist, gegen die wir abgleichen. Die eigentliche
-Parametrisierung, Kalibrierung und Verifikation folgen hier, sobald sie
-stehen.
+Parametrisierung, Kalibrierung und Verifikation folgen in 1.4–1.8; die
+Schlussauswertung gegen das vollständige Archiv (05.10.–30.11.2026) steht in
+1.9.
 
 ## 1. Die ICON-Sichtdiagnose
 
@@ -287,7 +288,8 @@ groß (Quartile etwa Faktor 2 auseinander). Über alle Niederschlagsstunden
 | D2 (n = 1857) | 75,9 / 85,7 % | 61,9 / 84,5 % | **73,6 / 89,1 %** |
 | EU (n = 3166) | 61,1 / 76,7 % | 58,1 / 80,4 % | **61,5 / 81,7 %** |
 
-**Schnee:** C = S / (3,6 · v_s) mit **v_s = 0,2 m/s** (`PRECIP_FIT.vSnow`).
+**Schnee:** C = S / (3,6 · v_s) mit **v_s = 0,2 m/s** (`PRECIP_FIT.vSnow`;
+seit 01.12.2026 für ICON-EU 0,45, s. 1.9).
 Das ist eine effektive Größe, keine gemessene Fallgeschwindigkeit. Im
 Archiv gibt es bis 07.11. kaum Schnee (D2: 1 Stunde, EU: 6), deshalb
 geschätzt aus dem Historie-Archiv von Open-Meteo: Winter 2024/25 und 2025/26
@@ -311,8 +313,8 @@ Grenzen: Die Bodenrate erklärt die Sicht je Stunde nur schwach (mit v_s = 0,2:
 EU 45 %, D2 34 % innerhalb Faktor 2; mit 1 m/s: 18 % und 10 %). Kein klarer
 Temperaturtrend. Die öffentliche D2-Sicht weicht vom eigenen Server ab (s. 4).
 **Mit vollständiger Rechnung inklusive Modellflächen ist der Wert nicht
-geprüft**, auch nicht, ob er Wolkenwasser doppelt zählt. Bei Schneefall sind
-Modellsichten daher eher pessimistisch zu lesen.
+geprüft**, auch nicht, ob er Wolkenwasser doppelt zählt. (Geprüft in 1.9:
+Er zählt es mit; physikalisch wären es ≈ 0,6 m/s.)
 
 ### 1.7 Temperaturabhängigkeit des Subgrid-Ersatzes
 
@@ -395,18 +397,91 @@ Anteil ≤ 10 % / ≤ 30 % Abweichung von der ICON-Sicht:
 **Für die Anwendung:** Bei D2 mit Schneefall und tiefer, durchbrochener
 Bewölkung ist die berechnete Sicht eher zu hoch (typisch 1,2-fach, im
 oberen Quartil 1,6-fach). Ohne qs (EU, Schnee aus Bodenraten) streut
-sie stark (n = 51, nur 18 % ≤ 30 %), eine klare Richtung gibt es nicht.
+sie stark (n = 51, nur 18 % ≤ 30 %), eine klare Richtung gibt es nicht. (Überholt durch 1.9: Mit
+vSnow 0,2 ist EU bei Schnee pessimistisch, Median 0,71; daher seit 01.12.
+0,45 für EU.)
+
+### 1.9 Schlussauswertung (Archiv 05.10.–30.11.2026)
+
+Ausgewertet bis zum angekündigten Ende am 30.11. Das Archiv ist bis dahin
+vollständig (alle Tage 24 Stationen × 24 h, Sicht durchgehend vom eigenen
+Server), ohne die DWD-Störung 10.–12.10. **Stand 01.12.2026, 17 UTC:** Der
+DWD liefert VIS noch (opendata.dwd.de, ICON-D2 Lauf 01.12. 15 UTC, ICON-EU
+12 UTC; eigener Server hat sie eingespielt). Der Cronjob sammelt deshalb
+weiter Vergleichsfälle, solange VIS kommt. Variante 3, `SUBGRID_FIT`, Niederschlagsersatz mit
+vSnow je Modell (unten). Anteil ≤ 10 % / ≤ 30 % Abweichung:
+
+| | ICON-D2 | ICON-EU |
+|---|---|---|
+| trocken (n = 26 298 / 23 867) | **88,9 / 98,5 %** | 71,6 / 85,4 % |
+| Niederschlag (n = 4614 / 6997) | **79,9 / 93,3 %** | 58,5 / 79,2 % |
+| trocken < 1 km | 54,1 / 92,2 % | 16,9 / 40,6 % |
+| trocken 1–5 km | 35,5 / 92,3 % | 17,3 / 48,0 % |
+| trocken ≥ 10 km | ≈ 100 % | 92–100 % |
+
+Gegenüber dem Zwischenstand (1.8) stabil. Die letzte Woche (23.–30.11.,
+Schneetage 26./27.11.) liegt trocken etwa gleich (D2 87 / 96 %, EU 76 /
+88 %), bei Niederschlag schlechter (D2 62 / 78 %, EU 39 / 60 %), weil der
+Anteil Schnee dort hoch ist.
+
+**Frost:** D2 trocken bei k0–k2 unter 0 °C (n = 4267): 81,6 / 94,4 %, Median
+calc/ICON 1,00. Bei rein subskaligem Wasser und T an k0 < 0 °C (n = 633)
+78,5 % ≤ 30 %, Median 1,00, Quartile 0,92 / 1,13. c = 0,5 (1.7) bleibt.
+
+**Schnee mit qs (D2):**
+
+| | n | ≤ 10 % | ≤ 30 % | calc/ICON Q1 / Median / Q3 |
+|---|---|---|---|---|
+| qs > 0, keine Wolke auf k0–k2 | 248 | 99,6 % | 100 % | 0,99 / 1,00 / 1,01 |
+| qs > 0, mit Wolke | 514 | 29,4 % | 62,6 % | 1,01 / 1,18 / 1,51 |
+
+Der Schneeterm ist damit exakt nachgebaut; der Fehler bei Schnee mit Wolke
+liegt im Subgrid-Ersatz (1.8: clc 0,4–0,7, qc ≈ 0, T um 0 °C), Ursache
+weiter offen. Unsere Sicht ist dort typisch 1,2-fach, im oberen Quartil
+1,5-fach zu hoch.
+
+**vSnow geprüft.** Aus qs (k0) und gitterskaliger Bodenrate derselben
+Stunde (D2, reine Schneestunden mit S ≥ 0,1 mm/h, n = 86) folgt direkt
+v = S / (3,6 · C) ≈ **0,63 m/s** (Quartile 0,45 / 0,85; bei S ≥ 0,5 mm/h
+0,76, darunter 0,52; ohne klaren Temperaturtrend). Der Wert 0,2 aus 1.6 ist
+also kein physikalischer, er deckt das fehlende subskalige Wolkenwasser bei
+Schneefall mit ab (die in 1.6 vermutete Doppelzählung). Median calc/ICON in
+Stunden mit Schnee-Bodenrate, nur Ersatz (D2 ohne qs der Flächen):
+
+| vSnow [m/s] | 0,2 | 0,3 | 0,45 | 0,6 |
+|---|---|---|---|---|
+| ICON-EU (n = 230) | 0,71 | 0,89 | **1,04** | 1,12 |
+| ICON-D2 ohne qs (n = 106) | **1,11** | 1,28 | 1,44 | 1,56 |
+| zum Vergleich D2 mit qs | 1,55 | | | |
+
+Die Trefferquote ändert sich kaum (EU 30–34 %, D2 30–43 % ≤ 30 %), es
+verschiebt sich nur die Richtung des Fehlers. Warum EU mehr v braucht als
+D2, ist offen (vermutlich gleiche Ursache wie in 1.5, EU ist bei
+gitterskaligem qc zu neblig). **Entscheidung 01.12.2026: vSnow je Modell**,
+jeweils im Median neutral gegen die ICON-Sicht: ICON-EU 0,45, alle übrigen
+(ICON-D2 ohne qs, d. h. Fallback-Server; ICON Global ungeprüft) 0,2
+(`VSNOW_BY_MODEL`, `precipFitFor()` in `src/visibility.js`). Die Apps
+übergeben dafür das Modell (s. 2). Mit qs (D2 auf dem eigenen Server) spielt
+vSnow keine Rolle.
+
+Schnee bleibt die schwächste Stelle: Mit oder ohne qs liegen nur 30–60 %
+der Schneestunden innerhalb 30 % der ICON-Sicht.
+
+**Eigene und öffentliche Sicht:** EU bis zuletzt auf beiden Instanzen gleich;
+D2 näherte sich ab Mitte November an (s. 1.8), passt aber nicht exakt.
 
 ## 2. Anwendung
 
 `src/visibility.js` (`meteokit/visibility`):
 
-- `visibilitySeries(col, { rain, snowfall }, { lat, lon })` – Sicht je Stunde
+- `visibilitySeries(col, { rain, snowfall }, { lat, lon, model })` – Sicht je Stunde
   (m) für eine Säule im Format von `fetchColumn()` (column.js). Wendet
   Variante 3, den Subgrid-Ersatz (`SUBGRID_FIT`) und den Niederschlags-
   ersatz an; die Rate zur Zeit i ist min(`rain[i]`, `rain[i+1]`). Gibt außer
   `vis` auch `visRh`, `visHydro` und `limitedBy` zurück. NaN, wo Eingänge
-  fehlen.
+  fehlen. `model` (z. B. `"icon_eu"`) wählt die Ersatzparameter je Modell
+  (`precipFitFor()`, derzeit nur vSnow, 1.9); ohne Angabe gelten die Werte
+  für D2. `diagnoseVisibility(levels, { …, model })` ebenso.
 - `visibilityRequestVars(nLevels, modelKey)` und `columnFromHourly(hourly,
   nLevels)` für Apps, die Modellflächen selbst abrufen: liefern die nötigen
   Variablennamen (15 unterste Flächen × 9 Felder, für ICON-D2 dazu 9 für
@@ -422,13 +497,17 @@ auch über den Alpengipfeln; bis 2026-11-08 waren es 13, was über Gipfeln
 ersten Lücke gerechnet) vom eigenen Server; die öffentliche Open-Meteo-Instanz hat
 keine Modellflächen.
 
-Güte gegen die ICON-Sicht, alle Stunden 05.10.–07.11.2026 ohne 10.–12.10.
-(gemessen mit `visibilitySeries()` selbst), Anteil in derselben Sichtklasse:
+Güte gegen die ICON-Sicht, alle Stunden 05.10.–30.11.2026 ohne 10.–12.10.
+(Einstellungen der Anwendungsschicht, vSnow je Modell; Stand 01.12.),
+Anteil in derselben Sichtklasse wie ICON:
 
 | | < 1 km | 1–5 km | 5–10 km | ≥ 10 km | ≤ 30 % Abweichung |
 |---|---|---|---|---|---|
-| ICON-D2 (n = 17 664) | 97 % | 93 % | 85 % | 100 % | 97,9 % |
-| ICON-EU (n = 17 616) | 77 % | 75 % | 48 % | 99 % | 85,2 % |
+| ICON-D2 (n = 30 912) | 95 % | 93 % | 87 % | 100 % | 96,4 % |
+| ICON-EU (n = 30 864) | 78 % | 77 % | 51 % | 98 % | 82,5 % |
+
+(Bis 07.11., n ≈ 17 600: D2 97 / 93 / 85 / 100 %, 97,9 %; EU 77 / 75 / 48 /
+99 %, 85,2 %. Der Rückgang bei ≤ 30 % kommt von den Schneestunden.)
 
 **Grenzen:**
 
@@ -438,8 +517,9 @@ Güte gegen die ICON-Sicht, alle Stunden 05.10.–07.11.2026 ohne 10.–12.10.
   diese Nachbildung genauso. Sie bildet das Modellverhalten nach, nicht die
   wahre Sicht.
 - ICON-EU trifft schlechter (vermutete Ursache s. 1.5).
-- Schnee ist nur grob kalibriert (v_s = 0,2 m/s, Bodenfelder, 1.6),
-  Frostfälle sind wenige (1.7).
+- Schnee ist die schwächste Stelle: mit qs (D2) bei Wolke typisch 1,2-fach
+  zu hohe Sicht, ohne qs (EU) nur im Median neutral, Streuung groß (1.9).
+  Frost ist mit rund 4000 Stunden geprüft (1.9).
 - ICON Global: nicht kalibriert (lieferte nie VIS). Die Routine ist dieselbe,
   ob ICON Global sie auch so rechnet, ist offen.
 
@@ -465,6 +545,12 @@ Kartenchunk und `visibilitySeries()`; beides ohne Rückfall auf das
 DWD-Feld. Browsertest 2026-11-08 (EDDM, D2): Punktvorhersage 21 Uhr Ortszeit
 2,0 km (eigene Rechnung 1968 m, ICON 2360 m), Color-State-Fläche um EDDM
 passend YLO.
+
+Seit 01.12. übergeben `fetchVisibility()`, `gridVisibility()` (GRAMET),
+Dronecast (Wolken-Layer, `model.apiModel`), DZMaster (`modelKey`) und
+IDSSEML (`levelVisibilityFromHourly(…, modelKey)`, Kopie von
+`visibility.js` nachgezogen) das Modell an die Sichtdiagnose, damit ICON-EU
+vSnow 0,45 bekommt. 3DWx rechnet nur ICON-D2 und braucht das nicht.
 
 Andere Apps, die `fetchSurface()` nutzen und `visibility` daraus lesen,
 bekommen bis 30.11. noch das DWD-Feld und danach nichts; sie müssen wie
@@ -528,18 +614,16 @@ dem 30.11. entfallen lassen bzw. den Branch aufgeben.
 
 ## 4. Offene Punkte
 
-- **Referenz nach der Umstellung des eigenen Servers auf natives ICON**
-  (angekündigt Nov. 2026; der DWD liefert ab 01.12. nur noch nativ und ohne
-  VIS): Sobald der eigene Server umgestellt ist, gibt es keine Sicht mehr auf
-  dem Gitter der Flächen. Die öffentliche Instanz hat VIS bis 30.11. auf
-  lat/lon (`dwd_icon_d2`, `dwd_icon_eu`), das passt dann aber nicht mehr zu den
-  nativen Flächen. Bei D2 stimmt die öffentliche VIS schon heute nicht mit der
-  des eigenen Servers überein, Ursache offen (`tools/vis-archive/README.md`).
-  Michael lässt die lat/lon-Daten laut Absprache vom 08.11. vorerst weiterlaufen,
-  das Archiv sammelt also weiter passende Vergleichsfälle (bis längstens 30.11.).
-  Ob die Parameter (`SUBGRID_FIT`) auf dem nativen Gitter gelten, ist ungeprüft.
+- **Referenz endet demnächst.** Das Archiv hat ICON-VIS und die passenden
+  Flächen vom eigenen Server lückenlos bis 30.11. (lat/lon-Gitter); am 01.12.
+  kam VIS entgegen der Ankündigung noch (1.9), der Cronjob sichert sie mit.
+  Fallen weitere Schneetage an, lohnt eine Nachauswertung von Schnee und
+  vSnow (`analyze.mjs --precip`, Skripte in 1.9 beschrieben).
+  Ob `SUBGRID_FIT` und vSnow nach der Umstellung des eigenen Servers auf
+  natives ICON gelten, lässt sich nicht mehr gegen ICON-VIS prüfen, nur noch
+  gegen METAR/SYNOP (Archiv läuft dafür weiter, `tools/vis-archive/README.md`).
 - ~~`qr`, `qs`, `qg` auf Modellflächen~~ (seit 2026-11-09 für D2, s. 1.6).
-  Schnee geprüft (1.8): Schneeterm exakt, bei Schnee mit tiefer,
+  Schnee geprüft (1.8, 1.9): Schneeterm exakt, bei Schnee mit tiefer,
   durchbrochener Bewölkung bleibt D2 etwa 1,2-fach zu hoch (Subgrid-Ersatz,
   Ursache offen; Eis als Erklärung getestet und verworfen). Das Subgrid-Wolkenwasser (1.5) bleibt ein Ersatz,
   `qc_dia`/`qi_dia` auf Flächen gibt es in den Open-Data nicht; ein exakter
@@ -566,9 +650,9 @@ dem 30.11. entfallen lassen bzw. den Branch aufgeben.
   EU (1.4).
 - `cloud_water_level{N}` auf dem Server ist gitterskaliges QC (1.4).
   Subskaliges Wolkenwasser: empirischer Ersatz aus der Wolkenbedeckung (1.5),
-  mit abgeschwächter qsat-Abhängigkeit für Frost (1.7). Zwischenstand
-  23.11. (1.8): Frost bestätigt, Schwäche bei Schnee mit mittlerer clc.
-  Schlussauswertung mit den Daten bis 30.11.
+  mit abgeschwächter qsat-Abhängigkeit für Frost (1.7). Schlussauswertung
+  (1.9): Frost bestätigt; offen bleibt der Fehler bei Schneefall mit
+  mittlerer clc (1.8, 1.9).
 - `qr`, `qs`, `qg`: zunächst bewusst nicht geholt (Entscheidung 2026-11-08,
   ein Verfahren für beide Modelle), am 09.11. dann doch für D2 aufgenommen,
   nachdem Michael sie anbot; s. 1.6.

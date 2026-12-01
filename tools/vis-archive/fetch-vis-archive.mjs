@@ -245,6 +245,12 @@ function countUsable(cols, lines) {
   }).length;
 }
 
+/** Zeilen mit Modellflächen, auch ohne Sicht (nach dem Ende von ICON-VIS). */
+function countLevels(cols, lines) {
+  const iT = cols.indexOf("temperature_k0");
+  return lines.filter((l) => l.split(",")[iT] !== "").length;
+}
+
 /** Zeilen, deren Referenz-Sicht vom eigenen Server stammt (Dateien von vor
  * Einführung der Spalte `vis_source`: alle). */
 function countOwn(cols, lines) {
@@ -299,7 +305,10 @@ async function archiveModels(out, stations, pastDays) {
     for (const [day, lines] of [...byDay].sort()) {
       const path = join(out, model, `${day}.csv`);
       const nNew = countUsable(cols, lines);
-      if (nNew === 0) continue; // Server hat diesen Tag nicht (mehr)
+      // Server hat diesen Tag nicht (mehr). Ohne ICON-VIS (ab Dez. 2026) zählen
+      // auch Tage nur mit Flächen; bestehende Tage mit Sicht schützt der
+      // Vergleich unten (nNew < nOld).
+      if (countLevels(cols, lines) === 0) continue;
       const old = await fileCounts(path);
       const nOld = old?.usable ?? -1;
       if (old && countOwn(cols, lines) < old.own) {

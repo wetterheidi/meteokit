@@ -280,7 +280,7 @@ export function gridVisibility(grid) {
     }
     if (!ok) continue;
     const r = diagnoseVisibility(levels, {
-      time: grid.times[i] * 1000, lat: grid.lat[i], lon: grid.lon[i],
+      time: grid.times[i] * 1000, lat: grid.lat[i], lon: grid.lon[i], model: grid.meta.model,
       rain: fin0(grid.surface.rainRate?.[i]), snow: fin0(grid.surface.snowRate?.[i]),
     });
     if (r) out[i] = r.vis;

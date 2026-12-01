@@ -7,7 +7,7 @@
  *   node analyze.mjs --data DIR [--model icon_d2|icon_eu] [--variants 1,2,3]
  *                    [--worst N] [--csv OUT.csv] [--exclude-days D,D]
  *                    [--subgrid a,b[,c]] [--fit-subgrid]
- *                    [--precip] [--precip-timing now|next|mean|min] [--rain-factor F]
+ *                    [--precip] [--precip-timing now|next|mean|min] [--rain-factor F] [--v-snow V]
  *                    [--fit-precip]
  *
  * --no-level-precip  qr/qs/qg der Flächen ignorieren (Vergleich mit dem
@@ -24,6 +24,8 @@
  *                 Zeitbezug der Rate: now = Stunde bis t, next = Stunde ab t,
  *                 mean = Mittel beider, min = kleinere der beiden (Default;
  *                 Regen zur Zeit t nur, wenn er vorher und nachher fällt).
+ *                 vSnow je Modell wie in der App (precipFitFor), mit
+ *                 --v-snow V fest vorgegeben.
  * --fit-precip    rainFactor und Zeitbezug per Gittersuche (Stunden mit
  *                 gitterskaligem Regen, ohne Schnee, Subgrid-Ersatz an).
  *
@@ -38,7 +40,7 @@
 
 import { readFile, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { iconVisibility, hydroFromSurfaceRates, SUBGRID_FIT } from "../../src/visibility.js";
+import { iconVisibility, hydroFromSurfaceRates, precipFitFor, SUBGRID_FIT } from "../../src/visibility.js";
 
 // Tage mit unvollständigen DWD-Läufen: Modellflächen und Sichtfeld passen
 // dort nicht zusammen (DWD-Störung 10.–12.10.2026). Mit --exclude-days ""
@@ -64,6 +66,7 @@ function parseArgs(argv) {
     else if (k === "--precip") a.precip = true;
     else if (k === "--precip-timing") a.precipTiming = argv[++i];
     else if (k === "--rain-factor") a.rainFactor = Number(argv[++i]);
+    else if (k === "--v-snow") a.vSnow = Number(argv[++i]);
     else if (k === "--fit-precip") a.fitPrecip = true;
     else throw new Error(`Unbekanntes Argument: ${k}`);
   }
@@ -246,8 +249,11 @@ async function main() {
     const wet = isWet(r) || (nx ? isWet(nx) : true);
     const col = columnFromRow(r, nl);
     if (args.precip) {
-      col.hydro = hydroFromSurfaceRates(ratesFor(r, nx, args.precipTiming),
-        args.rainFactor != null ? { rainFactor: args.rainFactor } : {});
+      col.hydro = hydroFromSurfaceRates(ratesFor(r, nx, args.precipTiming), {
+        ...precipFitFor(args.model),
+        ...(args.rainFactor != null ? { rainFactor: args.rainFactor } : {}),
+        ...(args.vSnow != null ? { vSnow: args.vSnow } : {}),
+      });
     }
     // Alle Varianten oder keine, damit die Ergebnislisten zeilengleich bleiben
     let outs;

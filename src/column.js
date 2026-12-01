@@ -207,7 +207,7 @@ export async function fetchVisibility(lat, lon, modelKey, horizon, fetchImpl = f
   if (!result.data && !result.retryable) result = await fetchColumnWithRetry(lat, lon, model, horizon, base, fetchImpl);
   if (result.error) throw new Error(result.error);
   const H = result.data.hourly;
-  const s = visibilitySeries(columnFromHourly(H, model.nLevels), H, { lat, lon });
+  const s = visibilitySeries(columnFromHourly(H, model.nLevels), H, { lat, lon, model: modelKey });
   return { time: H.time, vis: s.vis, limitedBy: s.limitedBy };
 }
 

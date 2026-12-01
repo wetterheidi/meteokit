@@ -182,6 +182,15 @@ daraus die effektive Fallgeschwindigkeit. Ergebnis in `docs/SICHTWEITE.md` 1.6.
 
 ## Nach dem 30.11.2026
 
-Danach fehlt `visibility`. Die Eingangsgrößen bleiben trotzdem nützlich, um
-die Parametrisierung gegen METAR/SYNOP weiter zu prüfen. Ob der Cronjob dann
-weiterläuft oder abgeschaltet wird, ist noch zu entscheiden.
+Entschieden am 2026-12-01: **Der Cronjob läuft unverändert weiter.** Solange
+der DWD VIS noch liefert (am 01.12. war das entgegen der Ankündigung noch der
+Fall, Läufe 01.12. 12/15 UTC), sammelt er weiter Vergleichsfälle. Danach
+bleibt `visibility` leer; die Eingangsgrößen und METARs dienen dann der
+Prüfung gegen Beobachtungen. Seit 01.12. schreibt das Skript auch Tage ganz
+ohne Sicht, sofern Modellflächen da sind (vorher wurden Tage ohne Sicht
+übersprungen, das Modellarchiv wäre still geendet). Bestehende Tage mit Sicht
+werden weiterhin nie durch solche ohne ersetzt.
+
+Schlussauswertung bis 30.11. und Entscheidung zu vSnow je Modell:
+`docs/SICHTWEITE.md` 1.9. `analyze.mjs --precip` nimmt vSnow je Modell wie
+die Apps (`precipFitFor`), `--v-snow V` setzt ihn fest.
