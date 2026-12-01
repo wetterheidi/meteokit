@@ -158,6 +158,8 @@ Eingerichtet am 2026-11-08:
 
 1. Skript und `stations.json` unter `/apps/vis-archive/`. Nach Änderungen
    beide Dateien per `scp` dorthin kopieren.
+   Zuletzt am 2026-12-01 (Tage ohne VIS); die Fassung davor liegt dort als
+   `fetch-vis-archive.mjs.bak-2026-12-01`.
 2. Daten unter `/apps/vis-archive/data/`, **nicht** öffentlich ausgeliefert.
    Holen zur Auswertung:
    `rsync -av root@178.104.206.136:/apps/vis-archive/data/ ./vis-data/`
