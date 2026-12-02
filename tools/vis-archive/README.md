@@ -168,13 +168,17 @@ Eingerichtet am 2026-11-08:
    30 4 * * * cd /apps/vis-archive && /usr/bin/node fetch-vis-archive.mjs --out /apps/vis-archive/data --past-days 3 >> /var/log/vis-archive.log 2>&1
    ```
    Sicherung der Crontab davor: `/root/crontab.bak-vis-archive-2026-11-08`.
+   Das Log wird seit 2026-12-02 über `/etc/logrotate.d/apps-cron` rotiert
+   (monatlich oder ab 20 MB, 6 Generationen, gzip), zusammen mit den Logs
+   der anderen Cronjobs (MeteoMap, Luftraum-Cache, DWD-POI).
 4. Backfill am 2026-11-08: Modelle mit `--past-days 45`. Der Server hatte
    Sicht ab 05.10.2026, also 34 Tage (05.10.–07.11.), je 24 Stationen, ca.
    11 MB. METAR mit `--only metar --metar-hours 720`: 31 Tage (09.10.–08.11.),
    1440 Meldungen je H24-Platz, bei ETHA/ETSB/ETSN (nicht durchgehend
    besetzt) 780–880.
 
-Datenmenge: ca. 450 kB pro Modell und Tag (13 Flächen).
+Datenmenge: ca. 450 kB pro Modell und Tag (13 Flächen). Stand 2026-12-02:
+57 MB insgesamt (D2 22, EU 22, METAR 14 MB), Zuwachs rund 1 MB pro Tag.
 
 ## Schnee aus dem Historie-Archiv
 
