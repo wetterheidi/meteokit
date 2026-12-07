@@ -91,3 +91,33 @@ test('schnelle Änderungen werden zu einer Nachricht zusammengefasst', async () 
   assert.equal(b.get().time, '2026-12-03T09:00:00Z');
   a.close(); b.close();
 });
+
+test('eingebettet: zentraler Schalter der Hülle steuert das Folgen', async () => {
+  const channel = CH();
+  const { COCKPIT_CHANNEL } = await import('../src/context.js');
+  const shell = new BroadcastChannel(COCKPIT_CHANNEL);
+  let asked = 0;
+  shell.onmessage = ({ data }) => { if (data?.type === 'follow?') { asked++; shell.postMessage({ type: 'follow', on: false }); } };
+  const a = createContextSync({ app: 'a', channel, throttleMs: 10 });
+  const b = createContextSync({ app: 'b', channel, embedded: true, follow: true });
+  assert.equal(b.embedded, true);
+  await wait(40);
+  assert.equal(asked, 1);
+  assert.equal(b.follow, false);
+  const seen = [];
+  b.onChange((c, i) => seen.push(i.source));
+  a.set({ point: { lat: 3, lon: 4 } });
+  await wait(60);
+  assert.deepEqual(seen, []);
+  shell.postMessage({ type: 'follow', on: true });
+  await wait(30);
+  assert.equal(b.follow, true);
+  assert.deepEqual(seen, ['resume']);
+  a.close(); b.close(); shell.close();
+});
+
+test('isEmbedded liest ?embed', async () => {
+  const { isEmbedded } = await import('../src/context.js');
+  assert.equal(isEmbedded('?embed=1&lat=1'), true);
+  assert.equal(isEmbedded('?lat=1'), false);
+});

@@ -10,6 +10,18 @@
 
 export const CONTEXT_VERSION = 0;
 export const DEFAULT_CHANNEL = 'wetterheidi-context';
+/** Steuerkanal der Hülle (cockpit.wetterheidi.de/) an eingebettete Panels. */
+export const COCKPIT_CHANNEL = 'wetterheidi-cockpit';
+
+/**
+ * Läuft die Seite als Panel in der Hülle? Die Hülle hängt `?embed=1` an.
+ * Eingebettet steuert die Hülle das Folgen zentral (Kanal COCKPIT_CHANNEL,
+ * Nachrichten `{type:'follow', on}` und `{type:'follow?'}`); die Tools
+ * blenden dann ihren eigenen Sync-Schalter aus.
+ */
+export function isEmbedded(search = typeof location !== 'undefined' ? location.search : '') {
+  return new URLSearchParams(search).has('embed');
+}
 export const CONTEXT_FIELDS = ['point', 'time', 'run', 'heightRange'];
 
 const round = (x, n = 4) => Math.round(x * 10 ** n) / 10 ** n;
@@ -124,17 +136,20 @@ export function contextToSearch(ctx, base = '') {
  * @param {boolean}[o.follow]      Auf Änderungen anderer Tabs reagieren (umschaltbar)
  * @param {number} [o.throttleMs]  Sendeverzögerung, fasst schnelle Änderungen zusammen
  * @param {string} [o.channel]     Kanalname
+ * @param {boolean}[o.embedded]    Panel in der Hülle (Standard: isEmbedded()).
+ *                                 Dann gilt `follow` nicht, sondern der
+ *                                 zentrale Schalter der Hülle.
  */
 export function createContextSync({
   app = 'app', initial = {}, initialWins = false, follow = true,
-  throttleMs = 150, channel = DEFAULT_CHANNEL,
+  throttleMs = 150, channel = DEFAULT_CHANNEL, embedded = isEmbedded(),
 } = {}) {
   const id = `${app}-${Math.random().toString(36).slice(2, 10)}`;
   const state = { v: CONTEXT_VERSION, point: null, time: null, run: null, heightRange: null };
   const stamp = Object.fromEntries(CONTEXT_FIELDS.map(f => [f, 0]));
   const listeners = new Set();
   const bc = typeof BroadcastChannel === 'function' ? new BroadcastChannel(channel) : null;
-  let following = follow;
+  let following = embedded ? true : follow;
   let pending = null, timer = null, missed = new Set();
 
   const get = () => structuredClone(state);
@@ -217,6 +232,20 @@ export function createContextSync({
     };
   }
 
+  function setFollow(on) {
+    following = !!on;
+    if (following && missed.size) { const c = [...missed]; missed = new Set(); emit(c, 'resume'); }
+  }
+
+  // Eingebettet: Folgen kommt vom zentralen Schalter der Hülle
+  const ctl = embedded && typeof BroadcastChannel === 'function' ? new BroadcastChannel(COCKPIT_CHANNEL) : null;
+  if (ctl) {
+    ctl.onmessage = ({ data: m }) => {
+      if (m?.type === 'follow' && typeof m.on === 'boolean') setFollow(m.on);
+    };
+    ctl.postMessage({ type: 'follow?' });
+  }
+
   // Startkontext: entweder schwach (1 ms) oder als neueste Änderung
   const init = normalizePatchLenient(initial);
   if (Object.keys(init).length) {
@@ -231,16 +260,15 @@ export function createContextSync({
     set,
     /** Rückruf bei Änderungen: fn(kontext, { changed: [...], source }) → Abmeldefunktion */
     onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); },
+    /** Läuft als Panel in der Hülle (eigener Sync-Schalter ausblenden). */
+    embedded,
     get follow() { return following; },
-    set follow(on) {
-      following = !!on;
-      if (following && missed.size) { const c = [...missed]; missed = new Set(); emit(c, 'resume'); }
-    },
+    set follow(on) { setFollow(on); },
     /** Kontext in die Adresszeile schreiben (ohne neuen History-Eintrag). */
     writeUrl() {
       if (typeof location === 'undefined' || typeof history === 'undefined') return;
       history.replaceState(history.state, '', location.pathname + contextToSearch(state, location.search) + location.hash);
     },
-    close() { clearTimeout(timer); flush(); bc?.close(); listeners.clear(); },
+    close() { clearTimeout(timer); flush(); bc?.close(); ctl?.close(); listeners.clear(); },
   };
 }
