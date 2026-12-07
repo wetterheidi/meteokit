@@ -5,7 +5,8 @@
   "license": "UNLICENSED",
   "description": "Wiederverwendbare Wetter-Webkomponenten und -Kernmodule (ICON-Modelllevel, Open-Meteo)",
   "scripts": {
-    "test": "node --test test/"
+    "test": "node --test test/",
+    "deploy": "bash scripts/deploy-hetzner.sh"
   },
   "files": [
     "src"
