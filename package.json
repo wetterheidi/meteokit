@@ -35,6 +35,7 @@
     "./astro": "./src/astro.js",
     "./windbarb": "./src/windbarb.js",
     "./wwsymbols": "./src/wwsymbols.js",
+    "./context": "./src/context.js",
     "./package.json": "./package.json"
   }
 }
