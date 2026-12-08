@@ -9,7 +9,8 @@
  *
  * Fällt ein Host für einen Endpunkt aus (Netzwerkfehler, HTTP ≠ 2xx, bei
  * `fetchJsonWithFallback` zusätzlich unlesbares JSON / `error` / Validierung
- * fehlgeschlagen), rückt er für COOLDOWN_MS ans Ende der Reihenfolge -- so
+ * fehlgeschlagen; NICHT bei 4xx außer 408/429 -- das ist eine Ablehnung der
+ * Anfrage, kein Ausfall), rückt er für COOLDOWN_MS ans Ende der Reihenfolge -- so
  * zahlt nicht jeder Folge-Request den Umweg über einen toten Host, und nach
  * Ablauf wird der bevorzugte Host automatisch wieder zuerst probiert. Der
  * Schlüssel ist Host + Pfad + `sourceKey`, weil Ausfälle endpunkt- bzw.
@@ -79,6 +80,7 @@ export async function fetchWithFallback(bases, pathAndQuery, { fetchImpl, signal
   const doFetch = fetchImpl || fetch.bind(globalThis);
   const path = pathAndQuery.split("?")[0];
   let lastResp = null;
+  let clientResp = null;
   let lastErr = null;
   for (const base of orderBases(bases, path, sourceKey)) {
     try {
@@ -87,6 +89,17 @@ export async function fetchWithFallback(bases, pathAndQuery, { fetchImpl, signal
         recordSource(sourceKey, base, bases, path);
         return resp;
       }
+      // 4xx (außer 408/429): der Host läuft, lehnt nur DIESE Anfrage ab
+      // (z. B. unbekannte Variable). Nächsten Host trotzdem probieren --
+      // die Instanzen können sich im Variablenumfang unterscheiden --, aber
+      // kein Cooldown, und diese Antwort hat Vorrang vor einem 5xx/Netzfehler
+      // eines anderen Hosts. Sonst sieht der Aufrufer bei Primär=400 und
+      // Fallback=502 nur "502, bitte warten" und lässt den eigentlich
+      // fälligen Abruf ohne die optionalen Variablen aus (column.js).
+      if (isClientError(resp.status)) {
+        clientResp ||= resp;
+        continue;
+      }
       lastResp = resp;
     } catch (err) {
       if (isAbort(err, signal)) throw err;
@@ -94,9 +107,12 @@ export async function fetchWithFallback(bases, pathAndQuery, { fetchImpl, signal
     }
     markFailed(base, path, sourceKey);
   }
+  if (clientResp) return clientResp;
   if (lastResp) return lastResp;
   throw lastErr || new Error("Kein API-Host konfiguriert");
 }
+
+const isClientError = (status) => status >= 400 && status < 500 && status !== 408 && status !== 429;
 
 /**
  * Wie `fetchWithFallback`, liefert aber direkt das geparste JSON und weicht
@@ -114,6 +130,7 @@ export async function fetchJsonWithFallback(bases, pathAndQuery, { fetchImpl, si
   const path = pathAndQuery.split("?")[0];
   const fetchInit = init || signal ? { ...init, ...(signal ? { signal } : {}) } : undefined;
   let lastErr = null;
+  let clientErr = null;
   for (const base of orderBases(bases, path, sourceKey)) {
     try {
       const resp = await doFetch(`${base}${pathAndQuery}`, fetchInit);
@@ -134,11 +151,16 @@ export async function fetchJsonWithFallback(bases, pathAndQuery, { fetchImpl, si
       return withBase ? { data, base } : data;
     } catch (err) {
       if (isAbort(err, signal)) throw err;
+      // wie oben: Ablehnung der Anfrage (4xx) geht vor Ausfall eines Hosts
+      if (isClientError(err.status)) {
+        clientErr ||= err;
+        continue;
+      }
       lastErr = err;
     }
     markFailed(base, path, sourceKey);
   }
-  throw lastErr || new Error("Kein API-Host konfiguriert");
+  throw clientErr || lastErr || new Error("Kein API-Host konfiguriert");
 }
 
 /** Zuletzt erfolgreich genutzter Host je `sourceKey`. */
