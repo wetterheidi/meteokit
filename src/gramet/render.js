@@ -37,12 +37,22 @@ import { niceLogHeights, niceTicks, fmtH } from "../crosssection.js";
 import { CHART_PX_PER_HOUR } from "../windbarb.js";
 import { fmtHeight, fmtWind, fmtTemp, fmtDir, windUnit, windToDisplay, tempUnit, tempToDisplay } from "../units.js";
 import { metarWeather } from "../briefing.js";
+import { chromeColors, nightAware } from "../theme.js";
 import { wxHazardGlyph, WX_HAZARD_COLOR } from "../wwsymbols.js";
 import { zoneTag, zHours, zMinutes, zDayKey, fmtDate as fmtZDate, fmtClock as fmtZClock } from "../timefmt.js";
 import * as fog from "./hazards/fog.js";
 import { TERRAIN_ATTRIBUTION } from "./terrain.js";
 
-const INK = "#0b0b0b", MUTED = "#52514e", GRID = "#d9d8d3";
+// Rahmenfarben (Schrift, Achsen, Gitter, Panelgrund): tags die bisherigen
+// Werte, nachts aus den Grundwerten (meteokit/theme.js). Vor jedem Zeichnen
+// über applyChrome() gesetzt. Die Hauptfläche selbst (Himmel, Wolken, Boden,
+// Gefahren) ist fachlich und sieht in beiden Modi gleich aus.
+let INK = "#0b0b0b", MUTED = "#52514e", GRID = "#d9d8d3", GRID_STRONG = "#c9c8c2";
+function applyChrome() {
+  const c = chromeColors({ ink: "#0b0b0b", muted: "#52514e", grid: "#d9d8d3", gridStrong: "#c9c8c2", paper: "#fcfcfb" });
+  INK = c.ink; MUTED = c.muted; GRID = c.grid; GRID_STRONG = c.gridStrong;
+  PANEL_BG = c.paper; CURSOR_COLOR = c.ink;
+}
 // Rechter Rand: Platz für die Beschriftungskästchen der Isothermen/Isotachen/
 // Tropopause, die am rechten Ende ihrer Polylinie sitzen (also i. d. R. exakt
 // auf `x.right`) -- mit dem alten 16 px wurden sie abgeschnitten.
@@ -69,7 +79,7 @@ const MIN_MAIN_H = 240;
 // Positionscursor (s. `makeCursor`): Farbe für die Linie und für den Punkt,
 // solange die Host-App keine eigene mitgibt; `*_REVEAL_PAD` ist der Rand, ab
 // dem beim Nachscrollen neu zentriert wird.
-const CURSOR_COLOR = "#0b0b0b";
+let CURSOR_COLOR = "#0b0b0b";
 const CURSOR_REVEAL_PAD = 48;
 
 // `posclick` (s. `setupHover`): bis hierhin darf sich der Zeiger zwischen
@@ -89,7 +99,7 @@ function dimsFor(host, { hours, rowsH, stripH, axisH, minMainH }) {
 
 // Füllfarbe des mitscrollenden Achsenstreifens: deckend, damit der Chart beim
 // horizontalen Scrollen darunter verschwindet (Panel-Hintergrund von #gramet).
-const PANEL_BG = "#fcfcfb";
+let PANEL_BG = "#fcfcfb";
 
 // Dunkleres Blau als im ersten Entwurf (das helle Himmelblau ließ die weiße
 // Wolkenschraffur verschwinden) -- näher am Original-GRAMET-Kontrast.
@@ -300,6 +310,7 @@ export function renderGramet(host, grid, view, state = {}) {
 
   function draw() {
     host.innerHTML = "";
+    applyChrome();
     const { times, pos, nk } = grid;
     if (!times || times.length < 2) { host.textContent = "Keine Gitterdaten."; return null; }
 
@@ -531,7 +542,7 @@ export function renderGramet(host, grid, view, state = {}) {
       attribution.target = "_blank";
       attribution.rel = "noopener noreferrer";
       attribution.textContent = TERRAIN_ATTRIBUTION.label;
-      attribution.style.cssText = "display:block;font:10px system-ui,sans-serif;color:#8a8a86;text-decoration:none;padding:2px 4px;";
+      attribution.style.cssText = `display:block;font:10px system-ui,sans-serif;color:${MUTED};text-decoration:none;padding:2px 4px;`;
       host.append(attribution);
     }
     setupHover(host, canvas, axis, grid, { x, y, mainTop, mainBot, chartBot, view, isPath });
@@ -1937,7 +1948,7 @@ function timeGridLines(ctx, times, x, top, bot) {
     const dayKey = zDayKey(d);
     if (dayKey !== lastDay) {
       lastDay = dayKey;
-      ctx.strokeStyle = "#c9c8c2"; ctx.lineWidth = 1; ctx.setLineDash([2, 3]);
+      ctx.strokeStyle = GRID_STRONG; ctx.lineWidth = 1; ctx.setLineDash([2, 3]);
       ctx.beginPath(); ctx.moveTo(x(times[i]), top); ctx.lineTo(x(times[i]), bot); ctx.stroke();
       ctx.setLineDash([]);
     }
@@ -1994,7 +2005,7 @@ const PATH_TICK_COUNT = 8;
 function pathGridLines(ctx, grid, x, top, bot) {
   const { pos } = grid;
   const ticks = niceTicks(pos[0], pos[pos.length - 1], PATH_TICK_COUNT);
-  ctx.strokeStyle = "#c9c8c2"; ctx.lineWidth = 1; ctx.setLineDash([2, 3]);
+  ctx.strokeStyle = GRID_STRONG; ctx.lineWidth = 1; ctx.setLineDash([2, 3]);
   for (const t of ticks) {
     ctx.beginPath(); ctx.moveTo(x(t), top); ctx.lineTo(x(t), bot); ctx.stroke();
   }
@@ -2395,7 +2406,7 @@ function drawWeatherRow(ctx, grid, view, x, top, height) {
     // der Wolkenbasislinie im Meteogramm (dort gestrichelt statt Farbe, hier
     // reicht Alpha, weil Text keine Linienart hat).
     ctx.globalAlpha = entry && entry.certain === false ? 0.55 : 1;
-    ctx.fillStyle = weatherColor(label);
+    ctx.fillStyle = nightAware(weatherColor(label));
     ctx.fillText(label, px, cy);
     ctx.globalAlpha = 1;
     lastRight = px + w / 2;

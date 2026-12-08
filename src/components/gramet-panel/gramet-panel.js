@@ -58,6 +58,7 @@
 import css from "./gramet-panel.css?inline";
 import { deriveView } from "../../gramet/derive.js";
 import { renderGramet, exportPng as exportGrametPng } from "../../gramet/render.js";
+import { withDayTheme, onThemeChange } from "../../theme.js";
 
 // Höhenbereich "bis Flughöhe": etwas Luft über der eingestellten Flughöhe,
 // damit die Ceiling-Linie nicht exakt am oberen Rand klebt (wie zuvor
@@ -92,6 +93,8 @@ export class GrametPanelElement extends HTMLElement {
 
   constructor() {
     super();
+    // Tag/Nacht-Wechsel: mit den neuen Rahmenfarben neu zeichnen
+    onThemeChange(() => { if (this.isConnected) this._render(); });
     const root = this.attachShadow({ mode: "open" });
     root.innerHTML = `
       <style>${css}</style>
@@ -300,7 +303,13 @@ export class GrametPanelElement extends HTMLElement {
   set exportNameParts(parts) { this.#exportNameParts = Array.isArray(parts) ? parts : ["gramet"]; }
 
   exportPng() {
-    if (this.#canvas) exportGrametPng(this.#canvas, this.#exportNameParts);
+    // Export immer im Tag-Look: kurz tags zeichnen, abgreifen (toBlob nimmt
+    // den Stand beim Aufruf), danach im aktuellen Modus neu zeichnen
+    withDayTheme(() => {
+      this._render();
+      if (this.#canvas) exportGrametPng(this.#canvas, this.#exportNameParts);
+    });
+    this._render();
   }
 
   /** Mehrere Properties in einem Rutsch setzen -- ein einziger Redraw statt

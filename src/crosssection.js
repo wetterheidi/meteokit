@@ -14,12 +14,22 @@ import {
 } from "./units.js";
 import { placeWindBarb, CHART_PX_PER_HOUR, CHART_BARB_SIZE } from "./windbarb.js";
 import { lerpAngle } from "./column.js";
+import { chromeColors, onThemeChange } from "./theme.js";
 import { zoneTag, zHours, zMinutes, zDayKey, fmtDate as fmtZDate, fmtClock as fmtZClock } from "./timefmt.js";
 
 const KT_PER_MS = 1.94384;
 
 const NS = "http://www.w3.org/2000/svg";
-const INK = "#0b0b0b", MUTED = "#52514e", GRID = "#d9d8d3";
+// Rahmenfarben (Achsen, Beschriftung, Tooltip): tags die bisherigen Werte,
+// nachts aus den Grundwerten (theme.js), gesetzt zu Beginn jedes Zeichnens.
+// In der Zeichenfläche (Farbflächen, 0-°C-Linie, Fadenkreuz) bleibt PLOT_INK.
+const PLOT_INK = "#0b0b0b";
+let INK = "#0b0b0b", MUTED = "#52514e", GRID = "#d9d8d3", GRID_STRONG = "#c9c8c2";
+let TIP_BG = "rgba(252,252,251,0.97)";
+function applyChrome() {
+  const c = chromeColors({ ink: "#0b0b0b", muted: "#52514e", grid: "#d9d8d3", gridStrong: "#c9c8c2", glass: "rgba(252,252,251,0.97)" });
+  INK = c.ink; MUTED = c.muted; GRID = c.grid; GRID_STRONG = c.gridStrong; TIP_BG = c.glass;
+}
 const TOPAX = 24, GAP = 26, BOT = 22, M = { l: 50, r: 66 };
 
 // Sequenzielle Windskala (m/s): eine Hue, hell→dunkel.
@@ -39,8 +49,20 @@ const CLOUD_STOPS = [
   [0, "#ffffff"], [15, "#e2edf7"], [40, "#b7d1ea"], [60, "#8bb4dc"], [80, "#5d90c8"], [100, "#34659f"],
 ];
 
+// Tag/Nacht-Wechsel: zuletzt gezeichnete Querschnitte neu zeichnen
+const lastXs = new Map();   // host -> [field, opts]
+if (typeof document !== "undefined") {
+  onThemeChange(() => {
+    for (const [host, args] of lastXs) {
+      if (host.isConnected) renderCrossSection(host, ...args); else lastXs.delete(host);
+    }
+  });
+}
+
 export function renderCrossSection(host, field, opts = {}) {
+  lastXs.set(host, [field, opts]);
   host.innerHTML = "";
+  applyChrome();
   const { time, targetH } = field;
   if (!time || time.length < 2 || !targetH) { host.textContent = "Keine Säulendaten."; return; }
 
@@ -157,10 +179,10 @@ function setupHover(svg, ctx) {
     const sx = x(time[i]), h = invY(py, top, bot), s = sampleAt(i, h);
     clearOv();
     // Fadenkreuz: Zeit gerastet (stündlich), Höhe stufenlos.
-    ov.append(mk("line", { x1: sx, y1: top, x2: sx, y2: bot, stroke: INK, "stroke-width": 0.8, opacity: 0.55 }));
-    ov.append(mk("line", { x1: M.l, y1: py, x2: x.right, y2: py, stroke: INK, "stroke-width": 0.8, opacity: 0.55 }));
+    ov.append(mk("line", { x1: sx, y1: top, x2: sx, y2: bot, stroke: PLOT_INK, "stroke-width": 0.8, opacity: 0.55 }));
+    ov.append(mk("line", { x1: M.l, y1: py, x2: x.right, y2: py, stroke: PLOT_INK, "stroke-width": 0.8, opacity: 0.55 }));
     ov.append(mk("circle", { cx: sx, cy: py, r: 3.2, fill: "none", stroke: "#fff", "stroke-width": 2.4 }));
-    ov.append(mk("circle", { cx: sx, cy: py, r: 3.2, fill: "none", stroke: INK, "stroke-width": 1.3 }));
+    ov.append(mk("circle", { cx: sx, cy: py, r: 3.2, fill: "none", stroke: PLOT_INK, "stroke-width": 1.3 }));
     void y;
     drawTip(ov, px, py, [
       fmtZClock(new Date(time[i] * 1000), { weekday: "short", hour: "2-digit", minute: "2-digit" }),
@@ -178,7 +200,7 @@ function drawTip(ov, px, py, lines, W, Hpx) {
   let tx = px + 14, ty = py + 14;
   if (tx + w > W) tx = px - 14 - w;
   if (ty + h > Hpx) ty = py - 14 - h;
-  ov.append(mk("rect", { x: tx, y: ty, width: w, height: h, rx: 5, fill: "rgba(252,252,251,0.97)", stroke: "#c9c8c2", "stroke-width": 1 }));
+  ov.append(mk("rect", { x: tx, y: ty, width: w, height: h, rx: 5, fill: TIP_BG, stroke: GRID_STRONG, "stroke-width": 1 }));
   lines.forEach((ln, j) => {
     ov.append(txt(tx + pad, ty + pad + lh * (j + 1) - 4, ln, j === 0 ? INK : MUTED, 11, "start", j === 0 ? 700 : 400));
   });
@@ -225,7 +247,7 @@ function windArrows(g, field, x, y, targetH, time, nRows = 7) {
     for (let k = Math.floor(stepK / 2); k < n; k += stepK) {
       const s = field.spd[k][i], d = field.dir[k][i];
       if (!Number.isFinite(s) || !Number.isFinite(d)) continue;
-      g.append(placeWindBarb(x(time[i]), y(targetH[k]), s * KT_PER_MS, d, { size: CHART_BARB_SIZE, color: INK }));
+      g.append(placeWindBarb(x(time[i]), y(targetH[k]), s * KT_PER_MS, d, { size: CHART_BARB_SIZE, color: PLOT_INK }));
     }
   }
 }
@@ -242,9 +264,9 @@ function freezingLine(g, field, x, y, hMin, hMax) {
   }
   if (!d) return;
   g.append(mk("path", { d, fill: "none", stroke: "#fff", "stroke-width": 3.2 }));
-  g.append(mk("path", { d, fill: "none", stroke: INK, "stroke-width": 1.4 }));
+  g.append(mk("path", { d, fill: "none", stroke: PLOT_INK, "stroke-width": 1.4 }));
   // Beschriftung am linken Ende.
-  g.append(txt(M.l + 6, y(hFirst) - 4, "0 °C", INK, 10, "start", 700));
+  g.append(txt(M.l + 6, y(hFirst) - 4, "0 °C", PLOT_INK, 10, "start", 700));
 }
 
 function flightLine(g, y, maxHeightM, x) {
@@ -274,7 +296,7 @@ function timeAxis(svg, time, x, yTop, yBot) {
     const h = zHours(d), dayKey = zDayKey(d);
     if (dayKey !== lastDay) {
       lastDay = dayKey;
-      svg.append(mk("line", { x1: x(time[i]), y1: yTop, x2: x(time[i]), y2: yBot, stroke: "#c9c8c2", "stroke-width": 1, "stroke-dasharray": "2 3" }));
+      svg.append(mk("line", { x1: x(time[i]), y1: yTop, x2: x(time[i]), y2: yBot, stroke: GRID_STRONG, "stroke-width": 1, "stroke-dasharray": "2 3" }));
       svg.append(txt(x(time[i]) + 3, 12, fmtZDate(d, { day: "2-digit", month: "2-digit" }), INK, 11, "start", 600));
     } else if (h === 6 || h === 12 || h === 18) {
       svg.append(txt(x(time[i]), 12, String(h).padStart(2, "0"), MUTED, 10, "middle"));

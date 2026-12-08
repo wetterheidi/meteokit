@@ -1,3 +1,4 @@
+import { nightAware } from "../../theme.js";
 /**
  * Generische Bodenwerte-Zeile für Zahlenwerte (Temperatur/Taupunkt, Böen, ...)
  * — ein Row-Typ für beliebige Serien, damit neue Zeilen ohne neuen
@@ -39,7 +40,7 @@ export function drawNumberRow(ctx, pos, x, top, height, series, opts = {}) {
     series.forEach((s, row) => {
       const t = texts[row];
       if (t == null) return;
-      ctx.fillStyle = s.color ?? "#0b1220";
+      ctx.fillStyle = nightAware(s.color ?? "#0b1220");   // nachts hellere Variante
       ctx.fillText(t, px, top + lineH * (row + 1));
     });
     lastRight = px + w / 2;

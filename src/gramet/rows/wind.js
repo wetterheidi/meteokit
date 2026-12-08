@@ -8,6 +8,7 @@
  */
 
 import { sampleAt } from "../grid.js";
+import { nightAware } from "../../theme.js";
 
 const KT_PER_MS = 1.94384;
 
@@ -17,7 +18,8 @@ export function drawWindRow(ctx, grid, x, top, height, opts = {}) {
   const { surface, pos } = grid;
   if (!surface) return;
   const size = opts.size ?? 22;
-  const color = opts.color ?? "#0b1220";
+  // Bodenzeile liegt auf dem Panelgrund: nachts helle Fiedern
+  const color = nightAware(opts.color ?? "#0b1220");
   const minGapPx = opts.minGapPx ?? size * 1.1;
   const cy = top + height / 2;
 
