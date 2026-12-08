@@ -37,6 +37,8 @@
     "./windbarb": "./src/windbarb.js",
     "./wwsymbols": "./src/wwsymbols.js",
     "./context": "./src/context.js",
+    "./theme": "./src/theme.js",
+    "./theme.css": "./src/theme.css",
     "./package.json": "./package.json"
   }
 }

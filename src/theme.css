@@ -1,0 +1,88 @@
+/*
+ * wetterheidi-Grundwerte (Stil „Plex“, Vorbild TlogPViewer/astro).
+ *
+ * Nacht ist der Standard; Tag mit  <html data-wh-theme="light">  (oder den
+ * Tag-Kennzeichen der Tools: data-theme="light", body.day-mode).
+ * Die Tools ordnen ihre eigenen CSS-Variablen diesen Werten zu (z. B.
+ * `--panel: var(--wh-surface)`), statt eigene Farben zu führen.
+ *
+ * Bewusst NICHT hier: fachliche Farben (Temperatur/Taupunkt, Color States,
+ * Wind- und Radarskalen). Die bleiben in den Tools.
+ */
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap');
+
+:root {
+  color-scheme: dark;
+
+  /* Flächen: bg = Seite, surface = Panel, -2/-3 = darin abgesetzt */
+  --wh-bg: #030406;
+  --wh-surface: #0b0d12;
+  --wh-surface-2: #161a24;
+  --wh-surface-3: #1e2433;
+
+  /* Ränder */
+  --wh-border: #2a3040;
+  --wh-border-strong: #3d455c;
+
+  /* Text: Haupttext, ergänzend, Hinweise */
+  --wh-text: #ffffff;
+  --wh-text-2: #b4bfd4;
+  --wh-text-3: #828fa8;
+
+  /* Akzent (Knöpfe, Auswahl, Links) */
+  --wh-accent: #5ba4fc;
+  --wh-accent-strong: #3b82f6;
+  --wh-on-accent: #030406;
+  --wh-accent-bg: rgba(91, 164, 252, 0.14);
+
+  /* Zustände der Bedienung (nicht fachlich) */
+  --wh-good: #4ade80;
+  --wh-warn: #fbbf24;
+  --wh-bad: #f87171;
+
+  /* Schrift */
+  --wh-sans: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --wh-mono: 'IBM Plex Mono', ui-monospace, Menlo, monospace;
+  --wh-size: 13px;
+  --wh-size-small: 11.5px;
+
+  /* Form */
+  --wh-radius: 6px;
+  --wh-radius-large: 10px;
+  --wh-gap-1: 4px;
+  --wh-gap-2: 8px;
+  --wh-gap-3: 12px;
+  --wh-gap-4: 16px;
+  --wh-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+}
+
+:root[data-wh-theme="light"],
+/* Tag-Kennzeichen der bestehenden Tool-Schalter gleich mit erkennen:
+   TlogPViewer/MeteoMap/epswx (data-theme="light"), astro/WindScope (body.day-mode) */
+:root[data-theme="light"],
+body.day-mode {
+  color-scheme: light;
+
+  --wh-bg: #f4f7fb;
+  --wh-surface: #ffffff;
+  --wh-surface-2: #edf1f7;
+  --wh-surface-3: #e2e8f0;
+
+  --wh-border: #bdc8d8;
+  --wh-border-strong: #a0afbf;
+
+  --wh-text: #1a202e;
+  --wh-text-2: #4a5570;
+  --wh-text-3: #7888a0;
+
+  --wh-accent: #1a62d8;
+  --wh-accent-strong: #1a58c4;
+  --wh-on-accent: #ffffff;
+  --wh-accent-bg: rgba(26, 98, 216, 0.10);
+
+  --wh-good: #1a8840;
+  --wh-warn: #b45309;
+  --wh-bad: #c82020;
+
+  --wh-shadow: 0 4px 14px rgba(20, 35, 50, 0.12);
+}
