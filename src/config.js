@@ -61,9 +61,8 @@ export const API_BASE_ICON_GLOBAL = API_BASE;
 export let SURFACE_API_BASE = "https://api.open-meteo.com";
 
 // DEM90-Geländehöhe (`/v1/elevation`): Host-Kette, bevorzugter zuerst. Der
-// neue Server hat (Stand 2026-09-26) KEIN DEM90 und antwortet mit
-// `{"elevation":[nan]}` -- `fetchJsonWithFallback` (meteokit/apifetch)
-// überspringt das; sobald dort DEM90 liegt, greift er ohne Codeänderung.
+// neue Server hat DEM90 seit 2026-09-27 (vorher `{"elevation":[nan]}`, das
+// `fetchJsonWithFallback` überspringt -- bleibt als Schutz bestehen).
 // `null` = Default (neuer Server, dann öffentliche Instanz -- auch dort
 // DEM90), per `configure({ elevationApiBases })` ersetzbar.
 let ELEVATION_API_BASES = null;
