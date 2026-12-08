@@ -275,7 +275,8 @@ const PRECIP_LEVEL_API = { qr: "rain_water", qs: "snow_water", qg: "graupel_wate
 /**
  * Variablennamen für qr/qs/qg der untersten drei Flächen, leer für Modelle
  * ohne diese Felder. Getrennt abrufbar, damit Apps bei einem Server ohne die
- * Felder (Fallback-Instanz) ohne sie wiederholen können.
+ * Felder ohne sie wiederholen können (Stand 2026-12-08 führt API_BASE sie
+ * nicht, `rain_water_level*` → HTTP 400).
  * @param {number} nLevels
  * @param {string} [modelKey]  z. B. "icon_d2"
  */

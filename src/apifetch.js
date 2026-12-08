@@ -2,10 +2,10 @@
  * Host-Fallback für die Open-Meteo-Instanzen (`meteokit/apifetch`).
  *
  * Seit 2026-09 liegen ICON-D2/-EU/-Global auf einem neuen Server
- * (`API_BASE` in config.js); die bisherigen Instanzen bleiben als Fallback
- * (`model.apiFallbacks`). Alle Instanzen sind identisch aufgebaut -- nur die
- * Basis-URL unterscheidet sich --, also kann jeder Request unverändert gegen
- * den nächsten Host wiederholt werden.
+ * (`API_BASE` in config.js); Ausweich-Hosts stehen in `model.apiFallbacks`
+ * (seit Abschaltung von Michaels Instanzen 2026-12 leer). Alle Instanzen sind
+ * gleich aufgebaut -- nur die Basis-URL unterscheidet sich --, also kann jeder
+ * Request unverändert gegen den nächsten Host wiederholt werden.
  *
  * Fällt ein Host für einen Endpunkt aus (Netzwerkfehler, HTTP ≠ 2xx, bei
  * `fetchJsonWithFallback` zusätzlich unlesbares JSON / `error` / Validierung

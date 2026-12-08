@@ -32,15 +32,12 @@
 // Höhenabruf über `fetchJsonWithFallback` (meteokit/apifetch) laufen.
 export const API_BASE = "https://open-meteo.wetterheidi.de";
 
-// Bisherige Instanzen (Michael), bleiben als Fallback in `apiFallbacks`
-// erhalten -- siehe meteokit/apifetch.js für die Umschaltlogik.
-// ICON-D2/-EU (inkl. Downloadgruppe "heidiVars" und DEM90-Höhen):
-export const LEGACY_API_BASE = "https://open-meteo.mah.priv.at";
-// ICON Global lief seit 2026-08 auf einem eigenen Temp-Server, weil die
-// dwd_icon-Ingestion auf LEGACY_API_BASE kaputt ist (meta.json liefert 500,
-// Modelllevel-Felder durchgehend null). Stichprobe 2026-09-26: auch der
-// Temp-Server liefert inzwischen null -- bleibt trotzdem als letzter Fallback.
-export const LEGACY_API_BASE_ICON_GLOBAL = "https://open-meteo-temp.mah.priv.at";
+// Michaels bisherige Instanzen (open-meteo.mah.priv.at, ICON Global auf
+// open-meteo-temp.mah.priv.at) waren bis 2026-12 Fallback in `apiFallbacks`;
+// sie sind abgeschaltet und am 2026-12-08 entfernt worden (samt Exporten
+// LEGACY_API_BASE / LEGACY_API_BASE_ICON_GLOBAL). Es gibt derzeit KEINEN
+// Ausweich-Host für Modelllevel-Daten -- die Fallback-Mechanik
+// (meteokit/apifetch) bleibt aber, ein neuer Host kommt nur in `apiFallbacks`.
 // Alter Name, bleibt für bestehende Importe gültig. ICON Global liegt jetzt
 // auf demselben (neuen) Server wie ICON-D2/-EU.
 export const API_BASE_ICON_GLOBAL = API_BASE;
@@ -67,17 +64,16 @@ export let SURFACE_API_BASE = "https://api.open-meteo.com";
 // neue Server hat (Stand 2026-09-26) KEIN DEM90 und antwortet mit
 // `{"elevation":[nan]}` -- `fetchJsonWithFallback` (meteokit/apifetch)
 // überspringt das; sobald dort DEM90 liegt, greift er ohne Codeänderung.
-// `null` = Default (neuer Server, Michael, öffentliche Instanz), per
-// `configure({ elevationApiBases })` ersetzbar (z. B. Dev-Proxy).
+// `null` = Default (neuer Server, dann öffentliche Instanz -- auch dort
+// DEM90), per `configure({ elevationApiBases })` ersetzbar.
 let ELEVATION_API_BASES = null;
 export function elevationApiBases() {
-  return ELEVATION_API_BASES || [API_BASE, LEGACY_API_BASE, SURFACE_API_BASE];
+  return ELEVATION_API_BASES || [API_BASE, SURFACE_API_BASE];
 }
 
 // Levelzählung der API: N=1 oberstes, N=nLevels unterstes Modelllevel (~10 m AGL).
 // `apiBase` = bevorzugter Host je Modell, `apiFallbacks` = Ausweich-Hosts in
-// Prioritätsreihenfolge (die bisherigen Instanzen; ICON Global hatte einen
-// eigenen). Abrufe sollten über `modelApiBases(model)` + `fetchWithFallback`
+// Prioritätsreihenfolge (derzeit leer, s. oben). Abrufe sollten über `modelApiBases(model)` + `fetchWithFallback`
 // aus meteokit/apifetch laufen, damit die Fallbacks greifen.
 //
 // Bewusst ein `const`-Objekt, dessen INHALT `configure({ models })` ersetzt --
@@ -89,7 +85,7 @@ export const MODELS = {
     dataset: "dwd_icon_d2",
     label: "ICON-D2 (~2,2 km, Mitteleuropa)",
     apiBase: API_BASE,
-    apiFallbacks: [LEGACY_API_BASE],
+    apiFallbacks: [],
     grid: 0.02,
     gridMeters: 2200,
     nLevels: 65,
@@ -100,7 +96,7 @@ export const MODELS = {
     dataset: "dwd_icon_eu",
     label: "ICON-EU (~6,5 km, Europa)",
     apiBase: API_BASE,
-    apiFallbacks: [LEGACY_API_BASE],
+    apiFallbacks: [],
     grid: 0.0625,
     gridMeters: 6500,
     nLevels: 74,
@@ -115,7 +111,7 @@ export const MODELS = {
     dataset: "dwd_icon",
     label: "ICON (~13 km, global)",
     apiBase: API_BASE,
-    apiFallbacks: [LEGACY_API_BASE_ICON_GLOBAL],
+    apiFallbacks: [],
     grid: 0.125,
     gridMeters: 13915,
     nLevels: 120,

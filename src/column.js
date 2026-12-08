@@ -203,7 +203,7 @@ export async function fetchVisibility(lat, lon, modelKey, horizon, fetchImpl = f
   const extra = precipLevelVars(model.nLevels, modelKey);
   let result = { error: "", retryable: false };
   if (extra.length) result = await fetchColumnWithRetry(lat, lon, model, horizon, [...base, ...extra], fetchImpl);
-  // Instanz ohne qr/qs/qg (Fallback-Server): ohne sie, Bodenraten-Ersatz
+  // Instanz ohne qr/qs/qg (Stand 2026-12-08 auch API_BASE): ohne sie, Bodenraten-Ersatz
   if (!result.data && !result.retryable) result = await fetchColumnWithRetry(lat, lon, model, horizon, base, fetchImpl);
   if (result.error) throw new Error(result.error);
   const H = result.data.hourly;
