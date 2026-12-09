@@ -121,3 +121,23 @@ test('isEmbedded liest ?embed', async () => {
   assert.equal(isEmbedded('?embed=1&lat=1'), true);
   assert.equal(isEmbedded('?lat=1'), false);
 });
+
+test('path: Strecke prüfen, runden, nicht in der URL', async () => {
+  const p = normalizePatch({ path: { id: 'L1', points: [[48.123456789, 11.5], { lat: 48.2, lon: 11.6 }] } });
+  assert.deepEqual(p.path, { points: [{ lat: 48.12346, lon: 11.5 }, { lat: 48.2, lon: 11.6 }], id: 'L1' });
+  assert.equal(normalizePatch({ path: null }).path, null);
+  assert.throws(() => normalizePatch({ path: { points: [[48, 11]] } }));
+  assert.equal(contextToSearch({ path: p.path, time: '2026-12-09T12:00:00Z' }), '?t=2026-12-09T12%3A00Z');
+});
+
+test('path kommt im anderen Tab an', async () => {
+  const a = createContextSync({ app: 'a', throttleMs: 0, channel: 'test-path', embedded: false });
+  const b = createContextSync({ app: 'b', throttleMs: 0, channel: 'test-path', embedded: false });
+  const got = [];
+  b.onChange((ctx, { changed }) => { if (changed.includes('path')) got.push(ctx.path); });
+  a.set({ path: { points: [[1, 2], [3, 4]] } });
+  await new Promise(r => setTimeout(r, 60));
+  assert.equal(got.length, 1);
+  assert.equal(got[0].points.length, 2);
+  a.close(); b.close();
+});

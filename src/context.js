@@ -22,7 +22,10 @@ export const COCKPIT_CHANNEL = 'wetterheidi-cockpit';
 export function isEmbedded(search = typeof location !== 'undefined' ? location.search : '') {
   return new URLSearchParams(search).has('embed');
 }
-export const CONTEXT_FIELDS = ['point', 'time', 'run', 'heightRange'];
+// path: eine in der cockpit-Karte gezeichnete Strecke (Geoman-Linie), z. B.
+// für Route und Path-GRAMET in dronecast. Nicht in der URL (zu lang).
+export const CONTEXT_FIELDS = ['point', 'time', 'run', 'heightRange', 'path'];
+export const PATH_MAX_POINTS = 1500;
 
 const round = (x, n = 4) => Math.round(x * 10 ** n) / 10 ** n;
 const iso = ms => new Date(ms).toISOString().replace(/\.000Z$/, 'Z');
@@ -63,7 +66,26 @@ function normHeight(h) {
   return { min, max, ref: h.ref === 'AGL' ? 'AGL' : 'AMSL' };
 }
 
-const NORMALIZERS = { point: normPoint, time: normTime, run: normRun, heightRange: normHeight };
+function normPath(p) {
+  if (p == null) return null;
+  const raw = Array.isArray(p) ? p : p.points;
+  if (!Array.isArray(raw) || raw.length < 2 || raw.length > PATH_MAX_POINTS) {
+    throw new RangeError(`Ungültige Strecke: ${Array.isArray(raw) ? raw.length : '?'} Punkte`);
+  }
+  const points = raw.map((q) => {
+    const lat = Number(Array.isArray(q) ? q[0] : q.lat), lon = Number(Array.isArray(q) ? q[1] : q.lon);
+    if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) {
+      throw new RangeError(`Ungültiger Streckenpunkt: ${lat}, ${lon}`);
+    }
+    return { lat: round(lat, 5), lon: round(lon, 5) };
+  });
+  const out = { points };
+  if (p.id != null && p.id !== '') out.id = String(p.id);
+  if (p.label) out.label = String(p.label);
+  return out;
+}
+
+const NORMALIZERS = { point: normPoint, time: normTime, run: normRun, heightRange: normHeight, path: normPath };
 
 /** Prüft und vereinheitlicht einen (Teil-)Kontext. Wirft bei ungültigen Feldern. */
 export function normalizePatch(patch = {}) {
