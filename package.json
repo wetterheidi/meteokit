@@ -39,6 +39,8 @@
     "./context": "./src/context.js",
     "./theme": "./src/theme.js",
     "./theme.css": "./src/theme.css",
+    "./map/geoman": "./src/map/geoman.js",
+    "./map/geoman.css": "./src/map/geoman.css",
     "./package.json": "./package.json"
   }
 }
