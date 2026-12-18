@@ -213,6 +213,8 @@ export function wxSymbolMarkup(wxStr) {
     if (wx.includes("GR")) inner += triFilled(17, 6, haz, 3.5);
     else if (wx.includes("GS")) inner += triEmpty(17, 6, haz, 3.5);
     else if (wx.includes("PL") || wx.includes("PE")) inner += triDot(17, 6, haz, 3.5);
+    // Schneeregenschauer (SHRASN/SHSNRA, ww 83/84): Punkt über Stern
+    else if (wx.includes("SN") && wx.includes("RA")) inner += dot(17, 3, liq, 2.2) + star(17, 8.5, snow, 3);
     else if (wx.includes("SN")) inner += star(17, 6, snow, 3.5);
     else if (wx.includes("RA") || !wx.includes("SH")) inner += dot(17, 6, liq, 2.5);
 
