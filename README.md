@@ -74,6 +74,7 @@ intern und darf sich jederzeit ändern — auch wenn die Datei im Repo sichtbar 
 | `meteokit/astro` | `sunRiseSet`, `moonPhase`, … |
 | `meteokit/windbarb` | `windBarbMarkup`, `placeWindBarb` |
 | `meteokit/wwsymbols` | WMO-Wettersymbole als SVG-Markup: `wxSymbolMarkup`, `placeWxSymbol`, `wxHazardGlyph`, `wmoWeatherCodeToWx`, `wmoWeatherCategory` |
+| `meteokit/precipphase` | `precipPhase`, `rainProbability`, `codePhase`, `rhFromDewpoint` — Niederschlagsphase am Boden (Regen, Schneeregen, Schnee, gefrierend, Gewitter) aus Wettercode plus 2-m-Temperatur und -Feuchte nach Koistinen & Saltikoff (1998); ICON hat keinen Schneeregen-Code |
 | `meteokit/airspace` | `createAirspaceOverlay(L, options)` — Leaflet-Overlay für openAIP-Lufträume über den eigenen Cache-Server (s. `tools/airspace-cache/`) |
 
 Die Frontenanalyse (bis 2026-10-14 `meteokit/fronts` und `tools/fronts/`) liegt
