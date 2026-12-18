@@ -14,6 +14,18 @@ import * as turbulence from "./hazards/turbulence.js";
 import * as convection from "./hazards/convection.js";
 import * as fog from "./hazards/fog.js";
 
+/**
+ * METAR-Wetterkürzel der Spalte `i` für GRAMET (Wetterzeile, Vorhang, Tooltip,
+ * Symbole): `metarWeather()` mit den 2-m-Werten der Spalte, damit überall
+ * derselbe Schneeregen (RASN/SNRA, s. precipphase.js) erscheint. "N/A" ohne
+ * Wettercode.
+ */
+export function wxLabel(surface, i, phenomenon = null) {
+  const code = surface?.wcode?.[i];
+  if (!Number.isFinite(code)) return "N/A";
+  return metarWeather(code, phenomenon, { t2m: surface.t2m?.[i], td2m: surface.td2m?.[i] });
+}
+
 const KELVIN = 273.15;
 const KT_PER_MS = 1.94384;
 const FOG_BASE_M = 30; // m AGL — mirrors clouds.js FOG_BASE_M (nicht exportiert)
@@ -566,8 +578,7 @@ function precipEntries(grid, cloudBase, fogCols, cbCols) {
   if (!surface) return out;
   const cloudFrac = deriveGrid(grid).cloudFrac;
   for (let i = 0; i < times.length; i++) {
-    const label = Number.isFinite(surface.wcode?.[i])
-      ? metarWeather(surface.wcode[i], fog.toPhenomenon(fogCols[i])) : "N/A";
+    const label = wxLabel(surface, i, fog.toPhenomenon(fogCols[i]));
     const amt = surface.precip[i];
     const hasAmount = Number.isFinite(amt) && amt > PRECIP_MIN_RATE;
     const hasWx = label !== "NSW" && label !== "N/A";
@@ -625,7 +636,9 @@ function precipEntries(grid, cloudBase, fogCols, cbCols) {
  * Übergang liegt:
  *   - Schnee (SN/SG, ohne RA): Flocken bis zum Boden, auch wenn T/Tw dort
  *     knapp über 0 liegen -- das Modell rechnet den Schmelzvorgang selbst.
- *   - Schneeregen (RASN): Flocken bis zur Tw-Grenze, darunter gemischt.
+ *   - Schneeregen (RASN/SNRA, aus `precipPhase()` über `wxLabel()`, da ICON
+ *     selbst keinen Schneeregen-Code hat): Flocken bis zur Tw-Grenze,
+ *     darunter gemischt.
  *   - Regen/Niesel (auch FZ, SH, TS): Tw-Grenze; liegt die nicht über dem
  *     Boden (Widerspruch zum Code), die 0-°C-Isotherme wie bisher.
  *   - Kein Modellwetter (nur Menge): Tw-Grenze, sonst 0-°C-Isotherme.
@@ -724,8 +737,7 @@ function cbColumns(grid, cloudFrac, cloudBase, tropopauseLine, fogCols, conv = c
         if (!Number.isFinite(deepTop) || z > deepTop) deepTop = z;
       }
     }
-    const label = Number.isFinite(surface?.wcode?.[i])
-      ? metarWeather(surface.wcode[i], fog.toPhenomenon(fogCols[i])) : "N/A";
+    const label = wxLabel(surface, i, fog.toPhenomenon(fogCols[i]));
     const wxThunder = label.includes("TS");
     const cape = surface?.cape ? surface.cape[i] : NaN;
     // s. SH_UPDRAFT_MIN_MS: Schauer nur mit CAPE oder Aufwind als Beleg

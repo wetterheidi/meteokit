@@ -11,6 +11,7 @@
  */
 
 import { sampleColumnAtHeight } from "./column.js";
+import { sleetMetar } from "./precipphase.js";
 import { cloudFraction, cloudLayers, classifyFog } from "./clouds.js";
 import { toPhenomenon } from "./gramet/hazards/fog.js";
 import {
@@ -99,7 +100,8 @@ export function buildBriefingContent({ surface, col, point, modelLabel, maxHeigh
       <td>${metarDir(at("wind_direction_10m", i))}</td>
       <td>${windGust(at("wind_speed_10m", i), at("wind_gusts_10m", i))}</td>
       <td>${metarVis(at("visibility", i))}</td>
-      <td>${metarWeather(at("weather_code", i), phenomenon)}</td>
+      <td>${metarWeather(at("weather_code", i), phenomenon,
+        { t2m: at("temperature_2m", i), rh2m: at("relative_humidity_2m", i) })}</td>
       <td>${clouds}</td>
       <td>${fmtNum(tempToDisplay(at("temperature_2m", i)), 0)}</td>
     </tr>`;
@@ -198,12 +200,20 @@ const WMO_TO_TAF = {
  *
  * `phenomenon` mit den Feldnamen `fog`/`freezing`/`mist`/`haze` — bestehende
  * Aufrufer (nur `fog`/`freezing` setzend) funktionieren unverändert weiter.
+ *
+ * SCHNEEREGEN: ICON liefert keinen Schneeregen-Code. Mit `surface`
+ * (`{ t2m, rh2m }` oder `{ t2m, td2m }`, °C/%) leitet `precipPhase()`
+ * (precipphase.js, Koistinen & Saltikoff 1998) die Phase ab; ergibt sie
+ * Schneeregen, wird aus Regen/Niesel „RASN“ (-RA → -RASN, -SHRA → -SHRASN,
+ * -DZ → -RASN) und aus Schnee „SNRA“ (-SN → -SNRA, SHSN → SHSNRA) -- die
+ * zuerst genannte Art überwiegt, wie im METAR. Ohne `surface` bleibt es beim
+ * reinen Code.
  */
-export function metarWeather(code, phenomenon = null) {
+export function metarWeather(code, phenomenon = null, surface = null) {
   const c = parseInt(code, 10);
   const w = Number.isNaN(c) ? "N/A" : (WMO_TO_TAF[c] || "N/A");
   const isFogFamily = w === "FG" || w === "FZFG";
-  if (w !== "NSW" && w !== "N/A" && !(isFogFamily && phenomenon)) return w;
+  if (w !== "NSW" && w !== "N/A" && !(isFogFamily && phenomenon)) return surface ? sleetMetar(w, c, surface) : w;
   if (phenomenon?.fog) return phenomenon.freezing ? "FZFG" : "FG";
   if (phenomenon?.mist) return "BR";
   if (phenomenon?.haze) return "HZ";

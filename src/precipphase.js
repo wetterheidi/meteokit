@@ -93,3 +93,23 @@ export function precipPhase(code, { t2m, rh2m, td2m } = {}) {
   }
   return { phase, codePhase: fromCode, pRain, showers };
 }
+
+/**
+ * METAR-Kürzel (aus dem Wettercode, z. B. "-RA", "SHSN") auf Schneeregen
+ * umschreiben, wenn `precipPhase()` ihn ergibt: aus Regen/Niesel „RASN“
+ * (-RA → -RASN, -SHRA → -SHRASN, -DZ → -RASN), aus Schnee „SNRA“ (-SN → -SNRA,
+ * SHSN → SHSNRA) -- die zuerst genannte Art überwiegt, wie im METAR. Sonst
+ * unverändert. Genutzt von `metarWeather()` (briefing.js) und Apps mit eigener
+ * Code-Tabelle (DZMaster).
+ * @param {string} token  METAR-Kürzel zum Code
+ * @param {number} code   Wettercode
+ * @param {{ t2m?: number, rh2m?: number, td2m?: number }} [surface]
+ */
+export function sleetMetar(token, code, surface) {
+  if (typeof token !== "string") return token;
+  const { phase, codePhase: fromCode } = precipPhase(code, surface);
+  if (phase !== "sleet") return token;
+  if (fromCode === "rain") return token.replace(/DZ|RA/, "RASN");
+  if (fromCode === "snow") return token.replace(/SN|SG/, "SNRA");
+  return token;
+}

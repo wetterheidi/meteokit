@@ -65,3 +65,23 @@ test('Taupunkt statt RH, Schauerkennung', () => {
   assert.equal(r.showers, true);
   assert.equal(precipPhase(61, { t2m: 1 }).showers, false);
 });
+
+test('metarWeather schreibt Schneeregen als RASN/SNRA', async () => {
+  const { metarWeather } = await import('../src/briefing.js');
+  const sleet = { t2m: 1.0, rh2m: 96 }, cold = { t2m: -3, rh2m: 90 }, warm = { t2m: 6, rh2m: 90 };
+  assert.equal(metarWeather(61, null, sleet), '-RASN');
+  assert.equal(metarWeather(81, null, sleet), 'SHRASN');
+  assert.equal(metarWeather(51, null, sleet), '-RASN');
+  assert.equal(metarWeather(73, null, sleet), 'SNRA');
+  assert.equal(metarWeather(85, null, sleet), '-SHSNRA');
+  assert.equal(metarWeather(63, null, warm), 'RA');
+  assert.equal(metarWeather(73, null, cold), 'SN');
+  assert.equal(metarWeather(66, null, sleet), '-FZRA');
+  assert.equal(metarWeather(61), '-RA', 'ohne Bodenwerte reiner Code');
+  // GRAMET-Helfer mit Taupunkt aus der Spalte
+  const { wxLabel } = await import('../src/gramet/derive.js');
+  const surface = { wcode: [61, 61, NaN], t2m: [1.0, 6, 1], td2m: [0.4, 2, 1] };
+  assert.equal(wxLabel(surface, 0), '-RASN');
+  assert.equal(wxLabel(surface, 1), '-RA');
+  assert.equal(wxLabel(surface, 2), 'N/A');
+});

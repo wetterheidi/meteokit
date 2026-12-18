@@ -28,7 +28,7 @@
  */
 
 import { sampleAt } from "./grid.js";
-import { contour } from "./derive.js";
+import { contour, wxLabel } from "./derive.js";
 import { drawClouds, cbCells, drawCbShafts, drawCbAnvils } from "./texture.js";
 import { hashSeed, hashRand } from "./noise.js";
 import { drawWindRow, WIND_ROW_HEIGHT, drawWindBarbOverlay } from "./rows/wind.js";
@@ -1566,7 +1566,7 @@ function drawFreezingGlyphs(ctx, grid, view, pos, x, y, groundAt, { precip = tru
   const dt = pos[1] - pos[0];
   const kindAt = (i) => {
     if (!Number.isFinite(wcode[i])) return null;
-    const label = metarWeather(wcode[i], fog.toPhenomenon(view.fog?.[i]));
+    const label = wxLabel(grid.surface, i, fog.toPhenomenon(view.fog?.[i]));
     if (label === "FZFG") return "FZFG";
     if (label.endsWith("FZRA")) return "FZRA";
     if (label.endsWith("FZDZ")) return "FZDZ";
@@ -2275,7 +2275,7 @@ function setupHover(host, canvas, axis, grid, info) {
     // die gehoverte Höhe -- daher explizit gekennzeichnet.
     const code = grid.surface?.wcode?.[i];
     const ww = Number.isFinite(code)
-      ? `${metarWeather(code, fog.toPhenomenon(view.fog?.[i]))} (ww ${String(code).padStart(2, "0")})`
+      ? `${wxLabel(grid.surface, i, fog.toPhenomenon(view.fog?.[i]))} (ww ${String(code).padStart(2, "0")})`
       : "N/A";
     // Menge ebenfalls Boden und wie ww rückwärtsgewandt: Open-Meteo gibt
     // `precipitation` als Summe der VORANGEHENDEN Stunde aus, ww beschreibt
@@ -2396,7 +2396,7 @@ function drawWeatherRow(ctx, grid, view, x, top, height) {
     const code = surface.wcode[i];
     if (!Number.isFinite(code)) continue;
     const entry = view?.fog?.[i];
-    const label = metarWeather(code, fog.toPhenomenon(entry));
+    const label = wxLabel(surface, i, fog.toPhenomenon(entry));
     if (label === "NSW" || label === "N/A") continue;
     const px = x(pos[i]);
     const w = ctx.measureText(label).width;
