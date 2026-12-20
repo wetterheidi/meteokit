@@ -1,5 +1,10 @@
 # vis-archive
 
+> **Abgeschlossen (2026-12-20).** ICON-VIS ist beendet, der Cronjob ist
+> abgeschaltet. Das Archiv (05.10.–19.12.2026, ICON-Sicht bis 05./06.12.)
+> bleibt als einzige Referenz für spätere Änderungen an der Sichtformel
+> erhalten, s. „Nach dem 30.11.2026“.
+
 Node-Skript, das täglich die ICON-D2/-EU-Modellsicht (`visibility`) samt
 aller Eingangsgrößen für eine eigene Sichtparametrisierung sowie METARs für
 eine feste Stationsliste sichert.
@@ -163,11 +168,14 @@ Eingerichtet am 2026-11-08:
 2. Daten unter `/apps/vis-archive/data/`, **nicht** öffentlich ausgeliefert.
    Holen zur Auswertung:
    `rsync -av root@178.104.206.136:/apps/vis-archive/data/ ./vis-data/`
-3. Cronjob (täglich 04:30 UTC, Server läuft in UTC):
+3. Cronjob (täglich 04:30 UTC, Server läuft in UTC), **seit 2026-12-20
+   auskommentiert**:
    ```
    30 4 * * * cd /apps/vis-archive && /usr/bin/node fetch-vis-archive.mjs --out /apps/vis-archive/data --past-days 3 >> /var/log/vis-archive.log 2>&1
    ```
-   Sicherung der Crontab davor: `/root/crontab.bak-vis-archive-2026-11-08`.
+   Sicherung der Crontab davor: `/root/crontab.bak-vis-archive-2026-11-08`,
+   vor dem Abschalten: `/root/crontab.bak-vis-archive-2026-12-20`. Zum
+   Wiedereinschalten in `crontab -e` den Vorsatz vor `30 4 * * *` entfernen.
    Das Log wird seit 2026-12-02 über `/etc/logrotate.d/apps-cron` rotiert
    (monatlich oder ab 20 MB, 6 Generationen, gzip), zusammen mit den Logs
    der anderen Cronjobs (MeteoMap, Luftraum-Cache, DWD-POI).
@@ -188,11 +196,18 @@ daraus die effektive Fallgeschwindigkeit. Ergebnis in `docs/SICHTWEITE.md` 1.6.
 
 ## Nach dem 30.11.2026
 
-Entschieden am 2026-12-01: **Der Cronjob läuft unverändert weiter.** Der
+Entschieden am 2026-12-20: **Der Cronjob ist abgeschaltet**, Skript und Daten
+bleiben auf dem Server. Ohne ICON-Sicht fehlt die Referenz, und METARs taugen
+nicht zum Kalibrieren (`docs/SICHTWEITE.md` 1.10). Die Daten bis 06.12. lassen
+sich nicht wiederbeschaffen; eine zweite Kopie (Stand 2026-12-20, per
+Prüfsumme verglichen) liegt auf dem Entwicklungsrechner unter
+`~/Documents/vis-archive`. Für eine Kontrolle nach einer Modell- oder
+Serverumstellung genügt ein Abruf von Hand (`--past-days N`).
+
+Zuvor (Entscheidung 2026-12-01) lief er nach dem 30.11. weiter: Der
 DWD lieferte VIS noch einige Tage länger als angekündigt; letzte archivierte
-Stunde ist 05.12. 03 UTC (ICON-D2) bzw. 06.12. 23 UTC (ICON-EU). Seitdem
-bleibt `visibility` leer; die Eingangsgrößen und METARs dienen der
-Prüfung gegen Beobachtungen. Seit 01.12. schreibt das Skript auch Tage ganz
+Stunde ist 05.12. 03 UTC (ICON-D2) bzw. 06.12. 23 UTC (ICON-EU). Danach
+ist `visibility` leer. Seit 01.12. schreibt das Skript auch Tage ganz
 ohne Sicht, sofern Modellflächen da sind (vorher wurden Tage ohne Sicht
 übersprungen, das Modellarchiv wäre still geendet). Bestehende Tage mit Sicht
 werden weiterhin nie durch solche ohne ersetzt.

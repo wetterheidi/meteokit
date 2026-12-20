@@ -677,11 +677,11 @@ dem 30.11. entfallen lassen bzw. den Branch aufgeben.
 ## 4. Offene Punkte
 
 - **ICON-VIS ist beendet** (D2 05.12., EU 06.12.2026, s. 1.10). Das Archiv
-  läuft ohne Modellsicht weiter. METARs eignen sich nur als grobe Kontrolle
+  ist seit 20.12. abgeschlossen (Cronjob abgeschaltet, Daten bleiben). METARs eignen sich nur als grobe Kontrolle
   der Vorhersage, nicht zum Kalibrieren der Formel (1.10).
   Ob `SUBGRID_FIT` und vSnow nach der Umstellung des eigenen Servers auf
   natives ICON gelten, lässt sich nicht mehr gegen ICON-VIS prüfen, nur noch
-  gegen METAR/SYNOP (Archiv läuft dafür weiter, `tools/vis-archive/README.md`).
+  gegen METAR/SYNOP (Eingangsdaten dafür von Hand holen, `tools/vis-archive/README.md`).
 - ~~`qr`, `qs`, `qg` auf Modellflächen~~ (seit 2026-11-09 für D2, s. 1.6).
   Schnee geprüft (1.8, 1.9): Schneeterm exakt, bei Schnee mit tiefer,
   durchbrochener Bewölkung bleibt D2 etwa 1,2-fach zu hoch (Subgrid-Ersatz,
