@@ -188,15 +188,25 @@ daraus die effektive Fallgeschwindigkeit. Ergebnis in `docs/SICHTWEITE.md` 1.6.
 
 ## Nach dem 30.11.2026
 
-Entschieden am 2026-12-01: **Der Cronjob läuft unverändert weiter.** Solange
-der DWD VIS noch liefert (am 01.12. war das entgegen der Ankündigung noch der
-Fall, Läufe 01.12. 12/15 UTC), sammelt er weiter Vergleichsfälle. Danach
-bleibt `visibility` leer; die Eingangsgrößen und METARs dienen dann der
+Entschieden am 2026-12-01: **Der Cronjob läuft unverändert weiter.** Der
+DWD lieferte VIS noch einige Tage länger als angekündigt; letzte archivierte
+Stunde ist 05.12. 03 UTC (ICON-D2) bzw. 06.12. 23 UTC (ICON-EU). Seitdem
+bleibt `visibility` leer; die Eingangsgrößen und METARs dienen der
 Prüfung gegen Beobachtungen. Seit 01.12. schreibt das Skript auch Tage ganz
 ohne Sicht, sofern Modellflächen da sind (vorher wurden Tage ohne Sicht
 übersprungen, das Modellarchiv wäre still geendet). Bestehende Tage mit Sicht
 werden weiterhin nie durch solche ohne ersetzt.
 
 Schlussauswertung bis 30.11. und Entscheidung zu vSnow je Modell:
-`docs/SICHTWEITE.md` 1.9. `analyze.mjs --precip` nimmt vSnow je Modell wie
-die Apps (`precipFitFor`), `--v-snow V` setzt ihn fest.
+`docs/SICHTWEITE.md` 1.9, Vergleich mit METAR: 1.10.
+`analyze.mjs --precip` nimmt vSnow je Modell wie die Apps (`precipFitFor`),
+`--v-snow V` setzt ihn fest.
+
+## Vergleich mit METAR
+
+`node compare-metar.mjs --data DIR` vergleicht eigene und ICON-Sicht mit den
+METARs, einmal für alle Stunden und einmal nur für solche, in denen T,
+Taupunktdifferenz, Wind und Niederschlagsart zum Modell passen. Das ist eine
+grobe Kontrolle der Vorhersage, keine Grundlage zum Kalibrieren
+(Begründung: `docs/SICHTWEITE.md` 1.10). Die gemeinsamen Helfer von
+`analyze.mjs` und `compare-metar.mjs` stehen in `archive.mjs`.

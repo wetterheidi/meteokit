@@ -1,4 +1,4 @@
-# Sichtweite: eigene Parametrisierung (Stand 01.12.2026)
+# Sichtweite: eigene Parametrisierung (Stand 20.12.2026)
 
 Hintergrund: Der DWD entfernt VIS nach dem 30.11.2026 aus den
 ICON-Open-Data-Lieferungen (s. `tools/vis-archive/README.md`). Ziel ist eine
@@ -408,7 +408,8 @@ vollständig (alle Tage 24 Stationen × 24 h, Sicht durchgehend vom eigenen
 Server), ohne die DWD-Störung 10.–12.10. **Stand 01.12.2026, 17 UTC:** Der
 DWD liefert VIS noch (opendata.dwd.de, ICON-D2 Lauf 01.12. 15 UTC, ICON-EU
 12 UTC; eigener Server hat sie eingespielt). Der Cronjob sammelt deshalb
-weiter Vergleichsfälle, solange VIS kommt. Variante 3, `SUBGRID_FIT`, Niederschlagsersatz mit
+weiter Vergleichsfälle, solange VIS kommt (Ende inzwischen eingetreten,
+s. 1.10). Variante 3, `SUBGRID_FIT`, Niederschlagsersatz mit
 vSnow je Modell (unten). Anteil ≤ 10 % / ≤ 30 % Abweichung:
 
 | | ICON-D2 | ICON-EU |
@@ -469,6 +470,56 @@ der Schneestunden innerhalb 30 % der ICON-Sicht.
 
 **Eigene und öffentliche Sicht:** EU bis zuletzt auf beiden Instanzen gleich;
 D2 näherte sich ab Mitte November an (s. 1.8), passt aber nicht exakt.
+
+### 1.10 Zwischenstand 20.12.2026: VIS beendet, Vergleich mit METAR
+
+**ICON-VIS ist weg.** Letzte archivierte Stunde: ICON-D2 05.12. 03 UTC,
+ICON-EU 06.12. 23 UTC. Danach enthält das Archiv lückenlos die
+Eingangsgrößen und METARs, aber keine Modellsicht mehr. In den zusätzlichen
+VIS-Stunden ab 01.12. fiel kein Schnee; die Schneetage 08.–14.12. haben
+keine ICON-Referenz. Die Auswertung von Schnee und vSnow gegen ICON (1.9)
+ist damit abgeschlossen.
+
+Letzte VIS-Stunden (≤ 10 % / ≤ 30 % Abweichung):
+
+| | ICON-D2 | ICON-EU |
+|---|---|---|
+| trocken ab 01.12. (n = 2266 / 3302) | 82,2 / 98,5 % | 59,3 / 79,5 % |
+| trocken, ganzes Archiv (n = 28 588 / 27 193) | 88,4 / 98,5 % | 70,1 / 84,6 % |
+| Niederschlag, ganzes Archiv (n = 4724 / 7127) | 79,7 / 93,5 % | 58,7 / 79,5 % |
+
+**Gegen METAR** (`tools/vis-archive/compare-metar.mjs`; volle Stunde
+± 15 min, Sicht auf 10 km begrenzt). Der rohe Vergleich misst vor allem den
+Vorhersagefehler des Modells. Deshalb zusätzlich nur „passende“ Stunden:
+T ± 1,5 K, Taupunktdifferenz ± 1 K, Wind ± 5 kt, gleiche Niederschlagsart.
+Nebel, Dunst und Wolkenuntergrenze sind bewusst kein Kriterium, sie hängen
+direkt an der Sicht und würden das Ergebnis vorwegnehmen. Sicht < 5 km:
+
+| | alle: n | POD / FAR [%] | Bias | passend: n | POD / FAR [%] | Bias |
+|---|---|---|---|---|---|---|
+| D2, ICON-Sicht (mit VIS) | 22 404 | 68 / 54 | 1,46 | 14 091 | 76 / 50 | 1,54 |
+| D2, eigene (mit VIS) | 22 404 | 68 / 54 | 1,48 | 14 091 | 77 / 51 | 1,56 |
+| D2, eigene (ohne VIS) | 5814 | 73 / 48 | 1,40 | 3483 | 80 / 45 | 1,45 |
+| EU, ICON-Sicht (mit VIS) | 23 157 | 56 / 59 | 1,36 | 12 025 | 66 / 54 | 1,42 |
+| EU, eigene (mit VIS) | 23 157 | 59 / 58 | 1,41 | 12 025 | 69 / 52 | 1,45 |
+| EU, eigene (ohne VIS) | 5401 | 71 / 54 | 1,56 | 2762 | 83 / 49 | 1,62 |
+
+**Einordnung: METAR taugt nicht zum Kalibrieren der Formel.** Mit dem Filter
+steigt die Trefferquote, Fehlalarme und Bias bleiben aber fast gleich. Die
+Größen, von denen die Sicht abhängt (Wolkenwasser, Schnee- und Regengehalt
+am Boden), werden nicht gemessen; ein Fehler dort lässt sich nicht von einem
+Fehler der Formel trennen. T und Td sind zudem nur ganzzahlig gemeldet.
+Brauchbar sind nur zwei Aussagen:
+
+- Eigene und ICON-Sicht schneiden in denselben Stunden gleich gut ab. Der
+  Modellfehler ist dort für beide derselbe.
+- Als Kontrolle der Vorhersage insgesamt, z. B. ob nach einer Umstellung von
+  Modell oder Server etwas grob kippt.
+
+**Schnee:** In passenden Stunden liegt die eigene Sicht im Median beim
+0,4- bis 0,6-Fachen der gemeldeten (je 68–84 Stunden von 3–6 Tagen). Aus dem
+genannten Grund ist das kein Beleg für oder gegen einen vSnow-Wert; vSnow
+bleibt wie gegen ICON bestimmt (1.9).
 
 ## 2. Anwendung
 
@@ -625,11 +676,9 @@ dem 30.11. entfallen lassen bzw. den Branch aufgeben.
 
 ## 4. Offene Punkte
 
-- **Referenz endet demnächst.** Das Archiv hat ICON-VIS und die passenden
-  Flächen vom eigenen Server lückenlos bis 30.11. (lat/lon-Gitter); am 01.12.
-  kam VIS entgegen der Ankündigung noch (1.9), der Cronjob sichert sie mit.
-  Fallen weitere Schneetage an, lohnt eine Nachauswertung von Schnee und
-  vSnow (`analyze.mjs --precip`, Skripte in 1.9 beschrieben).
+- **ICON-VIS ist beendet** (D2 05.12., EU 06.12.2026, s. 1.10). Das Archiv
+  läuft ohne Modellsicht weiter. METARs eignen sich nur als grobe Kontrolle
+  der Vorhersage, nicht zum Kalibrieren der Formel (1.10).
   Ob `SUBGRID_FIT` und vSnow nach der Umstellung des eigenen Servers auf
   natives ICON gelten, lässt sich nicht mehr gegen ICON-VIS prüfen, nur noch
   gegen METAR/SYNOP (Archiv läuft dafür weiter, `tools/vis-archive/README.md`).

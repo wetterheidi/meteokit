@@ -38,14 +38,10 @@
  *    Regen/Schnee/Graupel, die Abweichung zeigt deren Anteil.
  */
 
-import { readFile, readdir, writeFile } from "node:fs/promises";
+import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { iconVisibility, hydroFromSurfaceRates, precipFitFor, SUBGRID_FIT } from "../../src/visibility.js";
-
-// Tage mit unvollständigen DWD-Läufen: Modellflächen und Sichtfeld passen
-// dort nicht zusammen (DWD-Störung 10.–12.10.2026). Mit --exclude-days ""
-// lassen sie sich wieder einbeziehen.
-const DEFAULT_EXCLUDE_DAYS = ["2026-10-10", "2026-10-11", "2026-10-12"];
+import { DEFAULT_EXCLUDE_DAYS, readRows, nLevels, columnFromRow, ratesFor, median } from "./archive.mjs";
 
 function parseArgs(argv) {
   const a = { data: null, model: "icon_d2", variants: [1, 2, 3], worst: 10, csv: null,
@@ -74,82 +70,13 @@ function parseArgs(argv) {
   return a;
 }
 
-async function readRows(dir) {
-  const files = (await readdir(dir)).filter((f) => f.endsWith(".csv")).sort();
-  const rows = [];
-  for (const f of files) {
-    const [head, ...lines] = (await readFile(join(dir, f), "utf8")).trim().split("\n");
-    const cols = head.split(",");
-    for (const l of lines) {
-      const vals = l.split(",");
-      const r = {};
-      cols.forEach((c, i) => {
-        r[c] = c === "station" || c === "time" || c === "vis_source" ? vals[i] : vals[i] === "" ? NaN : Number(vals[i]);
-      });
-      rows.push(r);
-    }
-  }
-  return rows;
-}
-
-function nLevels(row) {
-  let n = 0;
-  while (`temperature_k${n}` in row) n++;
-  return n;
-}
-
 let useLevelPrecip = true;
-function columnFromRow(r, nl) {
-  const levels = [];
-  for (let k = 0; k < nl; k++) {
-    levels.push({
-      z: r[`height_agl_k${k}`],
-      p: r[`pressure_k${k}`] * 100,
-      T: r[`temperature_k${k}`] + 273.15,
-      qv: r[`specific_humidity_k${k}`] / 1000,
-      qc: r[`cloud_water_k${k}`] / 1000,
-      qi: r[`cloud_ice_k${k}`] / 1000,
-      u: r[`wind_u_component_k${k}`] / 3.6,
-      v: r[`wind_v_component_k${k}`] / 3.6,
-      clc: r[`cloud_cover_k${k}`] / 100,
-      // qr/qs/qg (ICON-D2 ab 2026-11-09), NaN -> Bodenraten-Ersatz bzw. 0
-      ...(useLevelPrecip ? {
-        qr: r[`rain_water_k${k}`] / 1000, qs: r[`snow_water_k${k}`] / 1000, qg: r[`graupel_water_k${k}`] / 1000,
-      } : {}),
-    });
-  }
-  return { levels, time: Date.parse(`${r.time}:00Z`), lat: r.grid_lat, lon: r.grid_lon };
-}
-
-// Bodenraten [mm/h] für hydroFromSurfaceRates: nur gitterskalig (`rain` =
-// rain_gsp, `snowfall` = snow_gsp · 0,7 cm, s. docs/SICHTWEITE.md). Die
-// Werte sind Summen der vorangehenden Stunde; ICON nutzt Momentanwerte zur
-// Zeit t, daher wahlweise die Stunde davor, danach oder das Mittel.
-function ratesFor(r, nx, timing) {
-  const at = (x) => ({ rain: x?.rain ?? NaN, snow: (x?.snowfall ?? NaN) / 0.7 });
-  const a = at(r), b = at(nx);
-  const pick = (k) => {
-    if (timing === "now") return a[k];
-    if (timing === "next") return b[k];
-    if (!Number.isFinite(b[k])) return a[k];
-    return timing === "min" ? Math.min(a[k], b[k]) : (a[k] + b[k]) / 2;
-  };
-  return { rain: pick("rain"), snow: pick("snow") };
-}
-
 const isWet = (r) => !(r.precipitation === 0 && r.rain === 0 && r.showers === 0 && r.snowfall === 0);
 
 const VIS_CLASSES = [
   ["< 1 km", 0, 1000], ["1–5 km", 1000, 5000], ["5–10 km", 5000, 10000],
   ["10–30 km", 10000, 30000], ["≥ 30 km", 30000, Infinity],
 ];
-
-function median(xs) {
-  if (!xs.length) return NaN;
-  const s = [...xs].sort((a, b) => a - b);
-  const m = s.length >> 1;
-  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
-}
 
 function stats(items) {
   const n = items.length;
@@ -165,7 +92,7 @@ function stats(items) {
 function fitSubgrid(rows, nl, nextOf) {
   const cols = rows
     .filter((r) => !isWet(r) && !(nextOf(r) ? isWet(nextOf(r)) : true))
-    .map((r) => ({ col: columnFromRow(r, nl), icon: r.visibility }));
+    .map((r) => ({ col: columnFromRow(r, nl, useLevelPrecip), icon: r.visibility }));
   const score = (sg) => {
     let ok = 0, ok15 = 0, n15 = 0;
     for (const { col, icon } of cols) {
@@ -194,7 +121,7 @@ function fitPrecip(rows, nl, nextOf) {
   const sel = rows.filter((r) => {
     const nx = nextOf(r);
     return nx && (r.rain > 0 || nx.rain > 0) && r.snowfall === 0 && nx.snowfall === 0;
-  }).map((r) => ({ r, nx: nextOf(r), col: columnFromRow(r, nl), icon: r.visibility }));
+  }).map((r) => ({ r, nx: nextOf(r), col: columnFromRow(r, nl, useLevelPrecip), icon: r.visibility }));
   const score = (timing, rainFactor) => {
     let ok = 0, ok30 = 0;
     for (const x of sel) {
@@ -247,7 +174,7 @@ async function main() {
   for (const r of rows) {
     const nx = nextOf(r);
     const wet = isWet(r) || (nx ? isWet(nx) : true);
-    const col = columnFromRow(r, nl);
+    const col = columnFromRow(r, nl, useLevelPrecip);
     if (args.precip) {
       col.hydro = hydroFromSurfaceRates(ratesFor(r, nx, args.precipTiming), {
         ...precipFitFor(args.model),
