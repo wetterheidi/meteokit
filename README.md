@@ -69,6 +69,7 @@ intern und darf sich jederzeit ändern — auch wenn die Datei im Repo sichtbar 
 | `meteokit/weather` | `fetchSurface`, `fetchModelRunInit`, `nearestIndex`, … |
 | `meteokit/clouds` | Wolken-/Nebeldiagnostik: `cloudLayers`, `cloudCeiling`, `classifyFog`, … |
 | `meteokit/visibility` | `visibilitySeries`, `visibilityRequestVars`, `visLevelCount`, `columnFromHourly`, `iconVisibility` — Sicht nach ICON-Diagnose aus Modellflächen (Ersatz für das ab Dez. 2026 fehlende VIS, s. `docs/SICHTWEITE.md`; Modell mitgeben, `{ lat, lon, model }`, wegen vSnow je Modell) |
+| `meteokit/colorstate` | `colorStateHeightVars`, `colorStateNeeds`, `colorStateVars`, `colorStateSeries` — Color State für viele Punkte mit möglichst wenigen Feldern (Kartenlayer), gleiche Klasse wie `visibilitySeries()` + `colorState()` auf der vollen Säule |
 | `meteokit/briefing` | `buildBriefingHtml`, `metarWeather` (mit Bodenwerten `{ t2m, rh2m }` inkl. Schneeregen), … |
 | `meteokit/crosssection` | `renderCrossSection` |
 | `meteokit/astro` | `sunRiseSet`, `moonPhase`, … |

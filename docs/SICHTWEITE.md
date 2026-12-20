@@ -491,12 +491,20 @@ D2 näherte sich ab Mitte November an (s. 1.8), passt aber nicht exakt.
   (`fetchColumn`, `fetchVisibility` tun das selbst).
 - `iconVisibility()` – die nackte Routine für eine Stunde, für Auswertungen.
 
+**Sparsame Abfrage für den Color State** (`src/colorstate.js`,
+Dronecast-Wolkenlayer): In die Sicht gehen nur die untersten drei Flächen
+vollständig ein, dazu T, p, q der obersten Fläche unter 540 m (k950). Zusammen
+mit dem Bedeckungsgrad bis über 2500 ft (Basis, darüber BLU) ergibt das
+dieselbe Klasse: geprüft 2026-12-20 an 10 608 Werten ICON-D2 und 17 280
+ICON-EU, ein Drittel der Punkte in den Alpen. Die Sicht selbst weicht höchstens
+0,9 % ab (Wolkenwasser/-eis auf k950 fehlt in θv). Ein Test vergleicht beide Wege.
+
 Benötigt werden bei ICON-D2 die untersten 20 Modellflächen (bis über 540 m
 über Grund auch über den Alpengipfeln, dort sind bis zu 19 nötig; bis
 2026-11-08 waren es 13, bis 2026-12-20 15, womit an 8 von 144 geprüften
 Alpenpunkten die Sicht fehlte). ICON-EU und ICON Global kommen mit 13 bzw. 14
 aus; `visLevelCount(modelKey)` nennt die Zahl je Modell für Abrufe vieler
-Punkte (Dronecast-Wolkenlayer). Fehlen höhere Flächen, wird mit denen bis zur
+Punkte. Fehlen höhere Flächen, wird mit denen bis zur
 ersten Lücke gerechnet. Quelle ist der eigene Server; die öffentliche
 Open-Meteo-Instanz hat keine Modellflächen.
 

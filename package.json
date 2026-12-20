@@ -31,6 +31,7 @@
     "./weather": "./src/weather.js",
     "./clouds": "./src/clouds.js",
     "./visibility": "./src/visibility.js",
+    "./colorstate": "./src/colorstate.js",
     "./briefing": "./src/briefing.js",
     "./crosssection": "./src/crosssection.js",
     "./astro": "./src/astro.js",
