@@ -28,6 +28,12 @@
  * darf die Ableitung den Code nur bis Schneeregen überstimmen: aus einem
  * Regen-Code wird höchstens Schneeregen, aus einem Schnee-Code höchstens
  * Schneeregen -- nie Regen zu Schnee oder umgekehrt.
+ *
+ * Ausnahme Schneeschauer (Festlegung 2026-12-20): 85/86 bleiben Schnee. Laut
+ * Paper kommen Schneeschauer noch um +5 °C vor, die Formel unterscheidet
+ * Schauer und Dauerniederschlag aber nicht; sie machte in den synoptix-Fällen
+ * 69 % (ICON-EU) der Schneeschauer zu Schneeregen. Regenschauer (80-82)
+ * werden weiter abgeleitet.
  */
 
 /** Unter dieser Regenwahrscheinlichkeit Schnee (Koistinen & Saltikoff). */
@@ -89,7 +95,7 @@ export function precipPhase(code, { t2m, rh2m, td2m } = {}) {
   let phase = fromCode;
   if (Number.isFinite(pRain)) {
     if (fromCode === "rain" && pRain < SLEET_P_HIGH) phase = "sleet";
-    else if (fromCode === "snow" && pRain > SLEET_P_LOW) phase = "sleet";
+    else if (fromCode === "snow" && !showers && pRain > SLEET_P_LOW) phase = "sleet";
   }
   return { phase, codePhase: fromCode, pRain, showers };
 }
@@ -97,9 +103,9 @@ export function precipPhase(code, { t2m, rh2m, td2m } = {}) {
 /**
  * METAR-Kürzel (aus dem Wettercode, z. B. "-RA", "SHSN") auf Schneeregen
  * umschreiben, wenn `precipPhase()` ihn ergibt: aus Regen/Niesel „RASN“
- * (-RA → -RASN, -SHRA → -SHRASN, -DZ → -RASN), aus Schnee „SNRA“ (-SN → -SNRA,
- * SHSN → SHSNRA) -- die zuerst genannte Art überwiegt, wie im METAR. Sonst
- * unverändert. Genutzt von `metarWeather()` (briefing.js) und Apps mit eigener
+ * (-RA → -RASN, -SHRA → -SHRASN, -DZ → -RASN), aus Schnee „SNRA“ (-SN →
+ * -SNRA) -- die zuerst genannte Art überwiegt, wie im METAR. Sonst
+ * unverändert, auch Schneeschauer (SHSN). Genutzt von `metarWeather()` (briefing.js) und Apps mit eigener
  * Code-Tabelle (DZMaster).
  * @param {string} token  METAR-Kürzel zum Code
  * @param {number} code   Wettercode

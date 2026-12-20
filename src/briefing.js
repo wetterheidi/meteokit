@@ -205,8 +205,8 @@ const WMO_TO_TAF = {
  * (`{ t2m, rh2m }` oder `{ t2m, td2m }`, °C/%) leitet `precipPhase()`
  * (precipphase.js, Koistinen & Saltikoff 1998) die Phase ab; ergibt sie
  * Schneeregen, wird aus Regen/Niesel „RASN“ (-RA → -RASN, -SHRA → -SHRASN,
- * -DZ → -RASN) und aus Schnee „SNRA“ (-SN → -SNRA, SHSN → SHSNRA) -- die
- * zuerst genannte Art überwiegt, wie im METAR. Ohne `surface` bleibt es beim
+ * -DZ → -RASN) und aus Schnee „SNRA“ (-SN → -SNRA) -- die zuerst genannte
+ * Art überwiegt, wie im METAR. Schneeschauer (SHSN) bleiben. Ohne `surface` bleibt es beim
  * reinen Code.
  */
 export function metarWeather(code, phenomenon = null, surface = null) {

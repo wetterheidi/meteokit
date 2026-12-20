@@ -47,6 +47,16 @@ test('Regen-Code wird höchstens Schneeregen, Schnee-Code höchstens Schneeregen
   assert.equal(precipPhase(73, { t2m: 8, rh2m: 95 }).phase, 'sleet');
 });
 
+test('Schneeschauer bleiben Schnee, Regenschauer werden abgeleitet', () => {
+  for (const c of [85, 86]) {
+    const r = precipPhase(c, { t2m: 3.5, rh2m: 80 });
+    assert.ok(r.pRain > 0.3);
+    assert.equal(r.phase, 'snow');
+    assert.equal(r.showers, true);
+  }
+  assert.equal(precipPhase(80, { t2m: 1.0, rh2m: 96 }).phase, 'sleet');
+});
+
 test('gefrierend und Gewitter bleiben beim Code', () => {
   assert.equal(precipPhase(66, { t2m: 3, rh2m: 95 }).phase, 'freezing');
   assert.equal(precipPhase(95, { t2m: 0.5, rh2m: 95 }).phase, 'thunder');
@@ -73,7 +83,7 @@ test('metarWeather schreibt Schneeregen als RASN/SNRA', async () => {
   assert.equal(metarWeather(81, null, sleet), 'SHRASN');
   assert.equal(metarWeather(51, null, sleet), '-RASN');
   assert.equal(metarWeather(73, null, sleet), 'SNRA');
-  assert.equal(metarWeather(85, null, sleet), '-SHSNRA');
+  assert.equal(metarWeather(85, null, sleet), '-SHSN');
   assert.equal(metarWeather(63, null, warm), 'RA');
   assert.equal(metarWeather(73, null, cold), 'SN');
   assert.equal(metarWeather(66, null, sleet), '-FZRA');
