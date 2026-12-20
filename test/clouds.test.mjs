@@ -14,6 +14,9 @@ test("getrennte Schichten bleiben in ihrem Stockwerk", () => {
 test("Nebel zählt nicht, die Schicht darüber schon", () => {
   assert.deepEqual(bandCoverage(col([100, 100, 100, 0, 0, 70, 0, 0, 0, 0, 0]), 0), { low: 0, mid: 0.7, high: 0 });
 });
+test("mit fog zählt Nebel als tiefe Wolke", () => {
+  assert.deepEqual(bandCoverage(col([100, 100, 100, 0, 0, 70, 0, 0, 0, 0, 0]), 0, { fog: true }), { low: 1, mid: 0.7, high: 0 });
+});
 test("aufliegende Wolke bis ins mittlere Stockwerk ist kein Nebel", () => {
   assert.deepEqual(bandCoverage(col([100, 100, 100, 100, 100, 80, 0, 0, 0, 0, 0]), 0), { low: 1, mid: 0.8, high: 0 });
 });

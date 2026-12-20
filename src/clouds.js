@@ -502,13 +502,14 @@ export const CLOUD_BAND_HIGH_MIN_M = 6500;
  * Schichtgrenzen wie `cloudLayers()` (CF ≥ CF_FEW). Eine bodenberührende
  * Schicht (Basis < FOG_BASE_M) gilt als Nebel und zählt nicht, außer sie
  * reicht über das tiefe Stockwerk hinaus (dann ist es eine Wolke, die am
- * Modellgelände aufliegt).
+ * Modellgelände aufliegt). Mit `fog: true` zählt auch Nebel als tiefe Wolke
+ * (Blick von oben, wie im Satellitenbild).
  */
-export function bandCoverage(col, i, { capM = 12000 } = {}) {
+export function bandCoverage(col, i, { capM = 12000, fog = false } = {}) {
   const out = { low: 0, mid: 0, high: 0 };
   let block = null, prevH = null, prevCf = null;
   const close = () => {
-    if (block && (block.baseM >= FOG_BASE_M || block.mid || block.high)) {
+    if (block && (fog || block.baseM >= FOG_BASE_M || block.mid || block.high)) {
       for (const b of ["low", "mid", "high"]) out[b] = Math.max(out[b], block[b]);
     }
     block = null;
