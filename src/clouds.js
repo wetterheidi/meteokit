@@ -496,21 +496,40 @@ export const CLOUD_BAND_HIGH_MIN_M = 6500;
 
 /**
  * Bedeckungsgrad je Stockwerk (tief/mittel/hoch, CF 0…1) zur Stunde `i` —
- * für die flächige Kartendarstellung (Graustufen je Stockwerk). Baut auf
- * `cloudLayers()` auf (SINGLE SOURCE OF TRUTH, s. o.): je Stockwerk das
- * CF-Maximum ALLER dort liegenden Schichten. `maxLayers` bewusst groß, damit
- * eine hohe Schicht nicht von mehreren tieferen aus der Liste verdrängt wird
- * (anders als das METAR-nahe `cloudLayers()`-Default `maxLayers=4`).
+ * für die flächige Kartendarstellung. Je Stockwerk das CF-Maximum der Level,
+ * die darin liegen: eine mächtige Wolke (Nimbostratus, Cb) zählt in jedem
+ * Stockwerk, das sie berührt, nicht nur in dem ihrer Basis. Schwelle und
+ * Schichtgrenzen wie `cloudLayers()` (CF ≥ CF_FEW). Eine bodenberührende
+ * Schicht (Basis < FOG_BASE_M) gilt als Nebel und zählt nicht, außer sie
+ * reicht über das tiefe Stockwerk hinaus (dann ist es eine Wolke, die am
+ * Modellgelände aufliegt).
  */
 export function bandCoverage(col, i, { capM = 12000 } = {}) {
-  const layers = cloudLayers(col, i, { capM, maxLayers: 20 });
-  let low = 0, mid = 0, high = 0;
-  for (const l of layers) {
-    if (l.baseM < CLOUD_BAND_LOW_MAX_M) low = Math.max(low, l.cf);
-    else if (l.baseM < CLOUD_BAND_HIGH_MIN_M) mid = Math.max(mid, l.cf);
-    else high = Math.max(high, l.cf);
+  const out = { low: 0, mid: 0, high: 0 };
+  let block = null, prevH = null, prevCf = null;
+  const close = () => {
+    if (block && (block.baseM >= FOG_BASE_M || block.mid || block.high)) {
+      for (const b of ["low", "mid", "high"]) out[b] = Math.max(out[b], block[b]);
+    }
+    block = null;
+  };
+  for (let k = 0; k < col.nLevels; k++) {
+    const h = col.h[k][i];
+    if (!Number.isFinite(h)) continue;
+    if (h > capM) break;
+    const cf = cfAt(col, k, i);
+    if (cf >= CF_FEW) {
+      block ??= {
+        baseM: prevCf != null ? crossHeight(prevH, prevCf, h, cf, CF_FEW) : h,
+        low: 0, mid: 0, high: 0,
+      };
+      const b = h < CLOUD_BAND_LOW_MAX_M ? "low" : h < CLOUD_BAND_HIGH_MIN_M ? "mid" : "high";
+      block[b] = Math.max(block[b], cf);
+    } else close();
+    prevH = h; prevCf = cf;
   }
-  return { low, mid, high };
+  close();
+  return out;
 }
 
 /**
