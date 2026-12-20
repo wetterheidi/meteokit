@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   iconVisibility, hydroFromSurfaceRates, esatWater, rhIcon,
-  visibilityRequestVars, columnFromHourly, visibilitySeries, VIS_N_LEVELS, precipLevelVars,
+  visibilityRequestVars, columnFromHourly, visibilitySeries, VIS_N_LEVELS, visLevelCount, precipLevelVars,
   diagnoseVisibility, precipFitFor, PRECIP_FIT,
 } from "../src/visibility.js";
 
@@ -155,4 +155,18 @@ test("vSnow je Modell: ICON-EU 0,45, sonst PRECIP_FIT", () => {
   const eu = diagnoseVisibility(levels, { ...at, model: "icon_eu" });
   const d2 = diagnoseVisibility(levels, { ...at, model: "icon_d2" });
   near(eu.beta.s / d2.beta.s, 0.2 / 0.45, 1e-9, "beta_s ~ 1/vSnow");
+});
+
+test("enge Flächen über Bergen: 540 m erst in der 19. Fläche", () => {
+  const n = 20, one = (f) => Array.from({ length: n }, (_, k) => [f(k)]);
+  const col = {
+    time: [Date.UTC(2026, 11, 20, 12) / 1000], h: one((k) => 8 + k * 30), p: one((k) => 800 - k * 3),
+    t: one((k) => 2 - k * 0.2), q: one(() => 0.003), u: one(() => 3), v: one(() => 1), qw: one(() => 0), qi: one(() => 0), clc: one(() => 0),
+  };
+  const pos = { lat: 47, lon: 11, model: "icon_d2" };
+  assert.ok(Number.isFinite(visibilitySeries(col, {}, pos).vis[0]));
+  const cut = Object.fromEntries(Object.entries(col).map(([k, v]) => [k, k === "time" ? v : v.slice(0, 15)]));
+  assert.ok(Number.isNaN(visibilitySeries(cut, {}, pos).vis[0]));
+  assert.equal(visLevelCount("icon_d2"), VIS_N_LEVELS);
+  assert.ok(visLevelCount("icon_eu") < VIS_N_LEVELS);
 });

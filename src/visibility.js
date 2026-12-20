@@ -256,10 +256,17 @@ export function iconVisibility(col, { variant = 3, subgrid = null } = {}) {
 /** So viele unterste Modellflächen braucht die Diagnose: k950 (oberste Fläche
  *  unter 540 m über Grund) plus eine darüber. Über Bergen liegen die
  *  ICON-D2-Flächen enger: Brocken ≈ k11 (13 Flächen nötig), Alpengipfel über
- *  2000 m bis 15 Flächen (3DWx-Gitter, geprüft 2026-11-08). Bis 2026-11-08
- *  waren es 13. Fehlen höhere Flächen, rechnen die Funktionen mit denen bis
+ *  2000 m bis 19 (2762 Punkte, Alpen im 0,1°-Gitter, geprüft 2026-12-20).
+ *  Bis 2026-11-08 waren es 13, bis 2026-12-20 15. Fehlen höhere Flächen, rechnen die Funktionen mit denen bis
  *  zur ersten Lücke und liefern nur dann NaN, wenn 540 m nicht erreicht sind. */
-export const VIS_N_LEVELS = 15;
+export const VIS_N_LEVELS = 20;
+
+/** Wie viele Flächen ein Modell wirklich braucht, für Abrufe vieler Punkte
+ *  (Kartenlayer): nur ICON-D2 liegt über Bergen so eng, ICON-EU und ICON
+ *  Global kommen mit 13 bzw. 14 aus (geprüft 2026-12-20). */
+export function visLevelCount(modelKey) {
+  return modelKey === "icon_eu" || modelKey === "icon_global" ? 15 : VIS_N_LEVELS;
+}
 
 const VIS_LEVEL_API = [
   "height_agl", "pressure", "temperature", "specific_humidity",

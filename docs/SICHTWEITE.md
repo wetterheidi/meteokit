@@ -484,18 +484,21 @@ D2 näherte sich ab Mitte November an (s. 1.8), passt aber nicht exakt.
   für D2. `diagnoseVisibility(levels, { …, model })` ebenso.
 - `visibilityRequestVars(nLevels, modelKey)` und `columnFromHourly(hourly,
   nLevels)` für Apps, die Modellflächen selbst abrufen: liefern die nötigen
-  Variablennamen (15 unterste Flächen × 9 Felder, für ICON-D2 dazu 9 für
+  Variablennamen (20 unterste Flächen × 9 Felder, für ICON-D2 dazu 9 für
   qr/qs/qg; außerdem `rain`, `snowfall` abfragen) bzw. bauen daraus die Säule.
   `precipLevelVars(nLevels, modelKey)` liefert nur die qr/qs/qg-Namen, damit
   Apps bei einem Server ohne diese Felder ohne sie wiederholen können
   (`fetchColumn`, `fetchVisibility` tun das selbst).
 - `iconVisibility()` – die nackte Routine für eine Stunde, für Auswertungen.
 
-Benötigt werden die untersten 15 Modellflächen (bis über 540 m über Grund
-auch über den Alpengipfeln; bis 2026-11-08 waren es 13, was über Gipfeln
-über 2000 m nicht reichte; fehlen höhere Flächen, wird mit denen bis zur
-ersten Lücke gerechnet) vom eigenen Server; die öffentliche Open-Meteo-Instanz hat
-keine Modellflächen.
+Benötigt werden bei ICON-D2 die untersten 20 Modellflächen (bis über 540 m
+über Grund auch über den Alpengipfeln, dort sind bis zu 19 nötig; bis
+2026-11-08 waren es 13, bis 2026-12-20 15, womit an 8 von 144 geprüften
+Alpenpunkten die Sicht fehlte). ICON-EU und ICON Global kommen mit 13 bzw. 14
+aus; `visLevelCount(modelKey)` nennt die Zahl je Modell für Abrufe vieler
+Punkte (Dronecast-Wolkenlayer). Fehlen höhere Flächen, wird mit denen bis zur
+ersten Lücke gerechnet. Quelle ist der eigene Server; die öffentliche
+Open-Meteo-Instanz hat keine Modellflächen.
 
 Güte gegen die ICON-Sicht, alle Stunden 05.10.–30.11.2026 ohne 10.–12.10.
 (Einstellungen der Anwendungsschicht, vSnow je Modell; Stand 01.12.),
@@ -539,7 +542,7 @@ ICON-Sicht.
 `clouds.js` `classifyFog()`/`colorState()` und `briefing.js` bekommen die
 Sicht von der aufrufenden App. **Dronecast** (droneforecast, seit
 2026-11-08) übergibt dort die eigene Sicht: Punktvorhersage über
-`fetchVisibility()` (column.js, schlanker Abruf der 15 untersten Flächen +
+`fetchVisibility()` (column.js, schlanker Abruf der 20 untersten Flächen +
 `rain`, `snowfall`), Wolken-Layer/Color State über einen Zusatzabruf je
 Kartenchunk und `visibilitySeries()`; beides ohne Rückfall auf das
 DWD-Feld. Browsertest 2026-11-08 (EDDM, D2): Punktvorhersage 21 Uhr Ortszeit
