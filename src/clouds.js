@@ -314,10 +314,12 @@ function lowestCrossing(col, i, thr, minBaseM = 0) {
  * Profil mit `CF ≥ CF_BKN` (BKN/OVC), ohne Höhen-Cutoff. `cloud_cover_low`
  * (`ccLowPct`) gatet NICHT, sondern liefert nur die Konfidenz. null, wenn
  * nirgends BKN erreicht wird.
+ * `fog: true` zählt auch eine am Boden aufliegende Schicht (wie das DWD-Feld
+ * CEILING); sonst wird sie als Nebel übersprungen.
  * @returns {{ baseM: number, confident: boolean } | null}
  */
-export function cloudCeiling(col, i, { coverThresh = CF_BKN, ccLowPct = null } = {}) {
-  const baseM = lowestCrossing(col, i, coverThresh, FOG_BASE_M);
+export function cloudCeiling(col, i, { coverThresh = CF_BKN, ccLowPct = null, fog = false } = {}) {
+  const baseM = lowestCrossing(col, i, coverThresh, fog ? 0 : FOG_BASE_M);
   if (baseM == null) return null;
   return { baseM, confident: Number.isFinite(ccLowPct) && ccLowPct > 50 };
 }

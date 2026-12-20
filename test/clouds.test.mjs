@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { bandCoverage } from "../src/clouds.js";
+import { bandCoverage, cloudCeiling } from "../src/clouds.js";
 
 const H = [10, 60, 300, 1000, 1900, 3000, 5000, 7000, 9000, 11000, 13000];
 const col = (clc, h = H) => ({ nLevels: h.length, h: h.map((v) => [v]), clc: clc.map((v) => [v]) });
@@ -24,4 +24,10 @@ test("unter FEW, über capM und Lücken zählen nicht", () => {
   assert.deepEqual(bandCoverage(col([0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 100]), 0), { low: 0, mid: 0, high: 0 });
   const h = [...H]; h[3] = NaN;
   assert.deepEqual(bandCoverage(col([0, 0, 0, 100, 0, 0, 0, 0, 0, 0, 0], h), 0), { low: 0, mid: 0, high: 0 });
+});
+test("Ceiling überspringt eine aufliegende Schicht, mit fog zählt sie", () => {
+  const c = col([100, 100, 0, 0, 0, 100, 0, 0, 0, 0, 0]);
+  assert.ok(cloudCeiling(c, 0).baseM > 1900);
+  assert.equal(cloudCeiling(c, 0, { fog: true }).baseM, 10);
+  assert.equal(cloudCeiling(col(H.map(() => 0)), 0, { fog: true }), null);
 });
