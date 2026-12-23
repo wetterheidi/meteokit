@@ -75,6 +75,7 @@ intern und darf sich jederzeit ändern — auch wenn die Datei im Repo sichtbar 
 | `meteokit/astro` | `sunRiseSet`, `moonPhase`, … |
 | `meteokit/windbarb` | `windBarbMarkup`, `placeWindBarb` |
 | `meteokit/wwsymbols` | WMO-Wettersymbole als SVG-Markup: `wxSymbolMarkup`, `placeWxSymbol`, `wxHazardGlyph`, `wmoWeatherCodeToWx`, `wmoWeatherCategory` |
+| `meteokit/froestl` | `froestl(profil)`, `profileFromLevels`, `froestlClass`, `FROESTL_CLASSES` — Fröstl-Parameter (−SHRA … +TSRAGR) aus EL vom CCL und Mächtigkeit über 0 °C, Portierung aus dem tlogp (`sounding_data`), mit CCL, EL, Auslösetemperatur. EL = unterster Nulldurchgang, anders als im GRAMET. Braucht alle Modelllevel; auf Druckflächen stimmt die Stufe nur in rund zwei Dritteln der Fälle |
 | `meteokit/precipphase` | `precipPhase`, `rainProbability`, `codePhase`, `rhFromDewpoint`, `sleetMetar` (METAR-Kürzel → RASN/SNRA) — Niederschlagsphase am Boden (Regen, Schneeregen, Schnee, gefrierend, Gewitter) aus Wettercode plus 2-m-Temperatur und -Feuchte nach Koistinen & Saltikoff (1998); ICON hat keinen Schneeregen-Code. Schneeschauer (85/86) bleiben beim Code |
 | `meteokit/airspace` | `createAirspaceOverlay(L, options)` — Leaflet-Overlay für openAIP-Lufträume über den eigenen Cache-Server (s. `tools/airspace-cache/`) |
 

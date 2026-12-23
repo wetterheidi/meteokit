@@ -38,6 +38,7 @@
     "./windbarb": "./src/windbarb.js",
     "./wwsymbols": "./src/wwsymbols.js",
     "./precipphase": "./src/precipphase.js",
+    "./froestl": "./src/froestl.js",
     "./context": "./src/context.js",
     "./layers": "./src/layers.js",
     "./theme": "./src/theme.js",

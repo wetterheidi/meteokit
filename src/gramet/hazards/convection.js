@@ -149,21 +149,21 @@ function esMixed(tC) {
 
 /** Sättigungs-Mischungsverhältnis (kg/kg). Immer über Wasser — der Taupunkt
  *  ist so definiert, und die Isohume muss dazu passen (s. Quelle). */
-function mixingRatio(tC, pHpa) {
+export function mixingRatio(tC, pHpa) {
   const e = esWater(tC);
   return (EPS * e) / Math.max(pHpa * 100 - e, 1);
 }
 
 /** Umkehrung: Temperatur (°C), bei der `w` auf `pHpa` gerade gesättigt ist —
  *  das ist die Isohume, entlang derer der CCL gesucht wird. */
-function tempFromMixingRatio(w, pHpa) {
+export function tempFromMixingRatio(w, pHpa) {
   const e = (w * pHpa * 100) / (w + EPS);
   const L = Math.log(Math.max(e / 611.2, 1e-10));
   return (243.5 * L) / (17.67 - L);
 }
 
 /** Trockenadiabate: Temperatur (K) von (t0K, p0) nach p. */
-function dryAdiabatT(t0K, p0Hpa, pHpa) { return t0K * Math.pow(pHpa / p0Hpa, KAPPA); }
+export function dryAdiabatT(t0K, p0Hpa, pHpa) { return t0K * Math.pow(pHpa / p0Hpa, KAPPA); }
 
 /** dT/dp (K/Pa) entlang der Pseudoadiabate. */
 function moistDTdp(tK, pHpa) {
@@ -187,7 +187,7 @@ function moistDTdp(tK, pHpa) {
  *  Anders als in der Quelle wird schrittweise marschiert statt je Zielniveau
  *  neu integriert — bei ~120 Stunden × ~30 Levels wäre das Neustarten sonst
  *  quadratisch, das Ergebnis ist bei gleicher Schrittweite identisch. */
-function moistStep(t0K, p0Hpa, dpHpa) {
+export function moistStep(t0K, p0Hpa, dpHpa) {
   const dpPa = dpHpa * 100;
   const k1 = moistDTdp(t0K, p0Hpa) * dpPa;
   const k2 = moistDTdp(t0K + k1 / 2, p0Hpa + dpHpa / 2) * dpPa;
