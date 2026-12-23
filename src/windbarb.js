@@ -51,11 +51,17 @@ export function windBarbMarkup(spdKt, dirFromDeg, { size = 44, side = 1, color =
   const full = Math.floor(rem / 10); rem -= full * 10;
   const half = rem >= 5 ? 1 : 0;
 
-  const buildMarks = (sc, sw) => {
+  // pennSW: Kontur des 50-kt-Dreiecks. Beim Halo nötig, damit es rundum über
+  // das (gefüllte, konturlose) dunkle Dreieck hinausragt — gleicher Überstand
+  // wie bei den Linien, dort ergibt er sich aus HALO − SW.
+  const buildMarks = (sc, sw, pennSW = 0) => {
     let out = "", y = -SHAFT;
+    const pennStroke = pennSW > 0
+      ? `stroke="${sc}" stroke-width="${pennSW}" stroke-linejoin="round"`
+      : `stroke="none"`;
     for (let i = 0; i < penn; i++) {
       const y0 = y, y1 = y + BS * 2;
-      out += `<polygon points="0,${y0} 0,${y1} ${side * BW},${(y0 + y1) / 2}" fill="${sc}" stroke="none"/>`;
+      out += `<polygon points="0,${y0} 0,${y1} ${side * BW},${(y0 + y1) / 2}" fill="${sc}" ${pennStroke}/>`;
       y += BS * 2 + 1;
     }
     for (let i = 0; i < full; i++) {
@@ -68,7 +74,7 @@ export function windBarbMarkup(spdKt, dirFromDeg, { size = 44, side = 1, color =
 
   const haloG = `<circle cx="0" cy="0" r="${size * 0.057}" fill="${halo}"/>`
     + `<line x1="0" y1="0" x2="0" y2="${-SHAFT}" stroke="${halo}" stroke-width="${HALO}" stroke-linecap="round"/>`
-    + buildMarks(halo, HALO);
+    + buildMarks(halo, HALO, HALO - SW);
 
   return `<g transform="rotate(${dirFromDeg})">`
     + haloG
