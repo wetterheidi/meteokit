@@ -151,7 +151,8 @@ Path-Modus-Extras: Umschalter „Zeit | Strecke" im Kopf (`xAxis: "time" |
 "dist"`, in `update()` und im `settingschange`-Detail); die Strecke kommt aus
 `profile.dist` (m je Profilpunkt), ersatzweise aus den Gitterspalten.
 `profile.speed` (m/s je Profilpunkt, z. B. eine
-windkorrigierte Groundspeed der Host-App) erscheint als eigene Zeile „GS".
+windkorrigierte Groundspeed der Host-App) erscheint als eigene Zeile „GS"
+(`profile.speedDecimals` für Nachkommastellen).
 `sea` in `update()` (`null` = ohne) zeichnet einen Seeteil unter die
 Bodenzeilen: Wellen, Periode, Länge, See zum Kurs, Strömung, Wassertemperatur,
 Tiefe, eingefärbt nach `meteokit/sea`. Das Format steht im Kopf von

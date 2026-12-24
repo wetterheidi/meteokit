@@ -267,21 +267,24 @@ const ROW_DEFS = {
  *  je Profilpunkt, NaN = unbekannt) an den Gitterspalten abgelesen, damit sie
  *  im selben Raster stehen wie die übrigen Zahlenzeilen. Abgeleitete Größe der
  *  Host-App (z. B. droneforecast: Winddreieck aus Eigengeschwindigkeit und
- *  Modellwind), keine Modellausgabe -- daher eigenes Label „GS". */
+ *  Modellwind), keine Modellausgabe -- daher eigenes Label „GS".
+ *  `profile.speedDecimals`: Nachkommastellen, wenn ganze Zahlen zu grob sind
+ *  (Boot in der Strömung). */
 function groundSpeedRow(profile) {
   return {
     height: NUMBER_ROW_HEIGHT * 0.7, label: () => ["GS", windUnit()],
     draw: (ctx, grid, view, x, top, h) => {
       const vals = Float32Array.from(grid.pos, (p) => interpAt(profile.pos, profile.speed, p));
       drawNumberRow(ctx, grid.pos, x, top, h, [
-        { values: vals, fmt: (v) => fmtSpeed(windToDisplay(v)), color: "#b5179e" },
+        { values: vals, fmt: (v) => fmtSpeed(windToDisplay(v), profile.speedDecimals), color: "#b5179e" },
       ]);
     },
   };
 }
 
 // m/s mit einer Nachkommastelle (Drohnentempi sind klein), sonst ganzzahlig.
-function fmtSpeed(v) {
+function fmtSpeed(v, decimals) {
+  if (decimals) return v.toFixed(decimals).replace(".", ",");
   return windUnit() === "m/s" ? v.toFixed(1) : String(Math.round(v));
 }
 
@@ -2173,7 +2176,7 @@ function fmtClock(sec, isPath) {
   if (isPath) {
     return new Date(sec * 1000).toLocaleString("de-DE", {
       weekday: "short", hour: "2-digit", minute: "2-digit", timeZone: "UTC",
-    });
+    }) + " UTC";
   }
   return fmtZClock(new Date(sec * 1000), { weekday: "short", hour: "2-digit", minute: "2-digit" });
 }
