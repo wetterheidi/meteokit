@@ -15,6 +15,7 @@
  * `fetchGridForPath()`): zusätzlich `terrain` (Mapterhorn-Geländeprofil),
  * `pathStop` (Abbruchmarker am Modellrand) und `profile` (Höhenprofil der
  * Host-App, z. B. eine Trajektorie -- `{ pos, z (m AMSL), color?, label? }`)
+ * und `sea` (Wellen, Strömung, Wassertemperatur, Tiefe, s. `gramet/rows/sea.js`)
  * über `update()` hereinreichbar; `maxHeight: null` schaltet die
  * Max-Flughöhen-Deckellinie ab (Default 300 m für den droneforecast-
  * Punktmodus bleibt). Achse und Zoombereich wählt die Komponente path-gerecht
@@ -88,6 +89,7 @@ export class GrametPanelElement extends HTMLElement {
   #terrain = null;
   #pathStop = null;
   #profile = null;
+  #sea = null;
   // `null` = Renderer-Default (s. `MIN_MAIN_H` in render.js).
   #minMainHeight = null;
   #cursor = null;
@@ -316,7 +318,7 @@ export class GrametPanelElement extends HTMLElement {
   /** Mehrere Properties in einem Rutsch setzen -- ein einziger Redraw statt
    *  einem pro Einzel-Setter (relevant beim Öffnen/bei Datenwechsel, wo
    *  Grid, Flughöhe, Höhenbereich und Ebenen zusammen aktualisiert werden). */
-  update({ grid, maxHeight, range, layers, subtitle, exportNameParts, terrain, pathStop, profile, zoomLabel, minMainHeight, xAxis } = {}) {
+  update({ grid, maxHeight, range, layers, subtitle, exportNameParts, terrain, pathStop, profile, sea, zoomLabel, minMainHeight, xAxis } = {}) {
     this.#loading = null;
     this.busy = null;
     if (zoomLabel !== undefined) this.zoomLabel = zoomLabel;
@@ -337,6 +339,7 @@ export class GrametPanelElement extends HTMLElement {
     if (terrain !== undefined) this.#terrain = terrain ?? null;
     if (pathStop !== undefined) this.#pathStop = pathStop ?? null;
     if (profile !== undefined) this.#profile = profile ?? null;
+    if (sea !== undefined) this.#sea = sea ?? null;
     if (range !== undefined) {
       this.#range = range === "zoom" ? "zoom" : "full";
       this._syncRangeButtons();
@@ -415,6 +418,7 @@ export class GrametPanelElement extends HTMLElement {
       terrain: isPath ? this.#terrain ?? undefined : undefined,
       pathStop: isPath ? this.#pathStop ?? undefined : undefined,
       profile: isPath ? this.#profile ?? undefined : undefined,
+      sea: isPath ? this.#sea ?? undefined : undefined,
       xAxis: isPath ? this.#xAxis : undefined,
       layerToggles: this.layers,
       minMainH: this.#minMainHeight ?? undefined,

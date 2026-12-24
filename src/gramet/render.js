@@ -12,7 +12,8 @@
  * speed? }` zeichnet ein Höhenprofil (z. B. die Trajektorie der Host-App) als
  * Linie in die Haupttafel (s. `drawProfile`); das optionale `speed` (m/s je
  * Profilpunkt, Groundspeed der Host-App) erscheint als eigene Zeile „GS"
- * (s. `groundSpeedRow`).
+ * (s. `groundSpeedRow`). `state.sea` (nur Path-Modus) hängt den Seeteil an:
+ * Wellen, Strömung, Wassertemperatur, Tiefe (s. rows/sea.js).
  *
  * HÖHENREFERENZ: Punkt-Modus plottet AGL (wie bisher), der PATH-Modus plottet
  * AMSL mit der Modell-Orographie als Silhouette in der Haupttafel (Ogimet-
@@ -33,6 +34,7 @@ import { drawClouds, cbCells, drawCbShafts, drawCbAnvils } from "./texture.js";
 import { hashSeed, hashRand } from "./noise.js";
 import { drawWindRow, WIND_ROW_HEIGHT, drawWindBarbOverlay } from "./rows/wind.js";
 import { drawNumberRow, NUMBER_ROW_HEIGHT } from "./rows/numberRow.js";
+import { seaRows, seaTip } from "./rows/sea.js";
 import { niceLogHeights, niceTicks, fmtH } from "../crosssection.js";
 import { CHART_PX_PER_HOUR } from "../windbarb.js";
 import { fmtHeight, fmtWind, fmtTemp, fmtDir, windUnit, windToDisplay, tempUnit, tempToDisplay } from "../units.js";
@@ -321,6 +323,8 @@ export function renderGramet(host, grid, view, state = {}) {
     // die Flugplanung betrifft und nicht die Wetterlage am Boden.
     const rows = (state.activeRows ?? DEFAULT_ROWS).filter((id) => ROW_DEFS[id]).map((id) => ROW_DEFS[id]);
     if (isPath && state.profile?.speed?.length === state.profile.pos?.length) rows.unshift(groundSpeedRow(state.profile));
+    const sea = isPath && state.sea?.pos?.length ? state.sea : null;
+    if (sea) rows.push(...seaRows(sea));
     // Path-Modus: AMSL-Projektion NUR fürs Rendering (`grid.z`/`view` bleiben
     // AGL, s. Kommentar an `amslGrid`) -- alle Zeichenfunktionen unten arbeiten
     // auf `rgrid`/`rview`, die Physik/Heuristik-Seite (Hover-Sampling)
@@ -507,7 +511,9 @@ export function renderGramet(host, grid, view, state = {}) {
     else drawTimeAxis(ctx, times, x, mainTop, axisTop);
 
     let rowTop = axisTop + axisH;
+    let seaTop = Infinity;
     for (const def of rows) {
+      if (def.sea && seaTop === Infinity) seaTop = rowTop;
       ctx.save();
       ctx.beginPath(); ctx.rect(x.left, rowTop, pw, def.height); ctx.clip();
       def.draw(ctx, grid, view, x, rowTop, def.height);
@@ -518,6 +524,10 @@ export function renderGramet(host, grid, view, state = {}) {
       // Werten -- dort war sie kaum lesbar (überlagert von Fiedern/Zahlen).
       drawRowLabel(ctx, typeof def.label === "function" ? def.label() : def.label, x.left - 4, rowTop, def.height);
       rowTop += def.height;
+    }
+    if (sea) { // Trennlinie zwischen Wetter und See
+      ctx.strokeStyle = MUTED; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(0, seaTop + 0.5); ctx.lineTo(x.right, seaTop + 0.5); ctx.stroke();
     }
     // Unterkante der letzten Bodenzeile -- bis hierhin ist die X-Position
     // sinnvoll (Hover-Meldung und Cursorlinie).
@@ -545,7 +555,13 @@ export function renderGramet(host, grid, view, state = {}) {
       attribution.style.cssText = `display:block;font:10px system-ui,sans-serif;color:${MUTED};text-decoration:none;padding:2px 4px;`;
       host.append(attribution);
     }
-    setupHover(host, canvas, axis, grid, { x, y, mainTop, mainBot, chartBot, view, isPath });
+    if (sea?.credit) {
+      const credit = document.createElement("div");
+      credit.textContent = sea.credit;
+      credit.style.cssText = `font:10px system-ui,sans-serif;color:${MUTED};padding:2px 4px;`;
+      host.append(credit);
+    }
+    setupHover(host, canvas, axis, grid, { x, y, mainTop, mainBot, chartBot, view, isPath, sea, seaTop });
     // Cursor-Overlay neu aufbauen und den zuletzt gesetzten Wert wieder
     // anwenden: ein Redraw (Resize, Ebenenwechsel) wirft das ganze DOM weg,
     // die von der Host-App gesetzte Position soll das aber überleben.
@@ -2182,7 +2198,7 @@ function drawPathStopMarker(ctx, x, top, bot, reason) {
 // --- Hover (DOM-Overlay) -------------------------------------------------------
 
 function setupHover(host, canvas, axis, grid, info) {
-  const { x, y, mainTop, mainBot, chartBot, view, isPath } = info;
+  const { x, y, mainTop, mainBot, chartBot, view, isPath, sea, seaTop } = info;
   host.style.position = host.style.position || "relative";
   const tip = document.createElement("div");
   tip.className = "gm-tip";
@@ -2251,6 +2267,14 @@ function setupHover(host, canvas, axis, grid, info) {
     // Position auch über den Bodenzeilen melden: dort ist die Zeit genauso
     // eindeutig, nur der Höhen-Tooltip hätte nichts zu sagen.
     emitPos(inX && py >= mainTop && py <= chartBot ? pGuess : null, i);
+    if (sea && inX && py >= seaTop && py <= chartBot) {
+      const lines = seaTip(sea, pGuess);
+      tip.innerHTML = [`<b>${fmtClock(grid.times[i], isPath)}</b>`, ...(lines.length ? lines : ["keine Seewerte"])].join("<br>");
+      tip.style.display = "block";
+      tip.style.left = `${px + 12}px`;
+      tip.style.top = `${py - tip.offsetHeight - 8}px`; // nach oben: unter den Zeilen endet der Chart
+      return;
+    }
     if (py < mainTop || py > mainBot || !inX) { tip.style.display = "none"; return; }
     // Achsenwert ist im Path-Modus AMSL (s. `amslGrid`); gesampelt wird auf
     // dem AGL-Grid, also vorher die Modell-Orographie der Spalte abziehen.

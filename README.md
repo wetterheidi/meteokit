@@ -60,6 +60,7 @@ intern und darf sich jederzeit ändern — auch wenn die Datei im Repo sichtbar 
 | `meteokit/gramet/hazards/fog` | Boden-Nebel/Dunst je Spalte: `classifyColumn`, `hazeLayer`, `computeColumns`, Schwellen `FG_VIS_MAX_M` usw. Erwartet das flache `grid`-Format (Index `i·nk + k`, k = 0 unten); 3DWx setzt dafür Gitterpunkte als „Zeiten“ ein. |
 | `meteokit/gramet/derive` | `convectionColumns` — nur die TCU/Cb-Spalten des GRAMET (`{cb, conv, cloudBase, tropopause}` je „Zeit“), ohne Isolinien und Gefahren. 3DWx nutzt sie mit allen Gitterpunkten als „Zeiten“ für die Wolkengattungen. `deriveView` steht ebenfalls dort. |
 | `meteokit/gramet/render` | `renderGramet`, `exportPng` — Low-Level-Zeichnen auf ein eigenes Canvas. Nur für Sonderfälle (z. B. Debug-Seiten); der empfohlene Weg ist `<gramet-panel>`. |
+| `meteokit/sea` | Seegang und Strömung bewerten: `SEA_LIMITS` (kritisch über 1 m Wellenhöhe, über 1 kt Strömung), `seaLevel`, `seaRelative` (See zum Kurs), `windAgainstCurrent`, `wavelengthM`. Richtungen von Wellen und Strömung „wohin“, Wind „woher“ |
 | `meteokit/config` | `configure`, `getModel`, `MODELS`, `API_BASE`, `SURFACE_*` |
 | `meteokit/modelpick` | `pickModel`, `candidateModels` — bestes Modell am Punkt (feinstes zuerst, Bbox + echte Datenabdeckung geprüft) |
 | `meteokit/apifetch` | `fetchWithFallback`, `fetchJsonWithFallback` (Host-Fallback mit Cooldown; ein 4xx eines Hosts geht vor 5xx/Netzfehler anderer Hosts und löst keinen Cooldown aus; `init` für POST), `modelApiBases`, `getApiSources`/`onApiSourceChange` — welcher Host zuletzt geliefert hat |
@@ -151,6 +152,10 @@ Path-Modus-Extras: Umschalter „Zeit | Strecke" im Kopf (`xAxis: "time" |
 `profile.dist` (m je Profilpunkt), ersatzweise aus den Gitterspalten.
 `profile.speed` (m/s je Profilpunkt, z. B. eine
 windkorrigierte Groundspeed der Host-App) erscheint als eigene Zeile „GS".
+`sea` in `update()` (`null` = ohne) zeichnet einen Seeteil unter die
+Bodenzeilen: Wellen, Periode, Länge, See zum Kurs, Strömung, Wassertemperatur,
+Tiefe, eingefärbt nach `meteokit/sea`. Das Format steht im Kopf von
+`src/gramet/rows/sea.js`; die Daten holt die Host-App.
 `retimeGridForPath(prev, waypoints, opts)` setzt dieselben Säulen eines
 `fetchGridForPath()`-Ergebnisses mit neuen Wegpunkt-Zeiten neu zusammen (kein
 Netzwerk; `null` = Säulen decken die neuen Zeiten nicht ab, neu laden). Der
