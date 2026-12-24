@@ -7,7 +7,8 @@
  * liefert), Wind „woher“ (meteorologisch), Kurs in Fahrtrichtung.
  */
 
-/** Ab diesen Werten ist es für Amphibik kritisch (Vorgabe 24.12.2026):
+/** Vorgabe: ab diesen Werten ist es für Amphibik kritisch (24.12.2026;
+ *  die Host-App kann andere übergeben, `sea.limits`):
  *  darüber rot, zwischen halbem und ganzem Grenzwert gelb. */
 export const SEA_LIMITS = { waveM: 1, currentKt: 1 };
 

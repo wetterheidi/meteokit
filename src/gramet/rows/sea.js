@@ -12,6 +12,9 @@
  *   sst,                      °C
  *   depth,                    Wassertiefe m, <= 0 Land oder Watt, NaN unbekannt
  *   notes: { wave, current, sst, depth },   Text statt Werten (lädt, reicht nur bis …)
+ *   limits: { waveM, currentKt },             Grenzwerte (sonst SEA_LIMITS)
+ *   substitute: { wave, current, sst },       je Position Name der Ersatzquelle
+ *                             oder null; Ersatzabschnitte werden schraffiert
  *   credit,                   Quellenzeile unter dem Chart
  * }
  * NaN/null = kein Wert (Land, außerhalb von Gebiet oder Zeitraum) → leer.
@@ -27,6 +30,7 @@ const FONT_BOLD = "bold 11px system-ui, sans-serif";
 const LEVEL_FILL = ["rgba(46,125,50,0.20)", "rgba(249,168,37,0.38)", "#c62828"];
 const WATER = ["#8fc1e3", "#2f6f9f"], LAND = ["#b9a67e", "#8a784f"]; // [Tag, Nacht]
 
+const limitsOf = (sea) => ({ ...SEA_LIMITS, ...sea.limits });
 const num = (v, d = 1) => v.toFixed(d).replace(".", ",");
 /** Knapp über dem Grenzwert mit zweiter Nachkommastelle: ein rotes „1,0“ sähe
  *  nach einem Fehler aus. */
@@ -66,13 +70,14 @@ function arrow(ctx, cx, cy, to, color, len = 12) {
 /** Gefärbtes Band mit Zahl und Richtungspfeil (Wellen, Strömung). Das Band
  *  zeigt jeden Wert, auch wenn für die Zahl dazwischen kein Platz ist; je
  *  kritischem Abschnitt steht mindestens der höchste Wert. */
-function levelRow(ctx, sea, x, top, h, bandH, values, dirs, limit) {
+function levelRow(ctx, sea, x, top, h, bandH, values, dirs, limit, substitute) {
   const level = (i) => seaLevel(values[i], limit);
   for (const r of runs(sea, x, level)) {
     if (r.key < 0) continue;
     ctx.fillStyle = LEVEL_FILL[r.key];
     ctx.fillRect(r.x0, top, r.x1 - r.x0, bandH);
   }
+  hatch(ctx, sea, x, top, bandH, substitute);
   ctx.textAlign = "center"; ctx.textBaseline = "middle";
   const W = 44, taken = [];
   const put = (i) => {
@@ -92,6 +97,23 @@ function levelRow(ctx, sea, x, top, h, bandH, values, dirs, limit) {
     put(max);
   }
   for (let i = 0; i < sea.pos.length; i++) if (level(i) >= 0) put(i);
+}
+
+/** Ersatzquelle: Abschnitt schraffieren, damit gröbere Werte nicht wie die
+ *  der Hauptquelle aussehen. Liegt unter den Zahlen. */
+function hatch(ctx, sea, x, top, h, names) {
+  if (!names) return;
+  for (const r of runs(sea, x, (i) => !!names[i])) {
+    if (!r.key) continue;
+    ctx.save();
+    ctx.beginPath(); ctx.rect(r.x0, top, r.x1 - r.x0, h); ctx.clip();
+    ctx.strokeStyle = isDarkTheme() ? "rgba(232,238,250,0.30)" : "rgba(11,18,32,0.24)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let px = r.x0 - h; px < r.x1; px += 7) { ctx.moveTo(px, top + h); ctx.lineTo(px + h, top); }
+    ctx.stroke();
+    ctx.restore();
+  }
 }
 
 const clampX = (px, x, pad) => Math.min(x.right - pad, Math.max(x.left + pad, px));
@@ -140,7 +162,7 @@ function drawRelative(ctx, sea, x, top, h) {
 
 const CURRENT_BAND = 24;
 function drawCurrent(ctx, sea, x, top, h) {
-  levelRow(ctx, sea, x, top, h, CURRENT_BAND, sea.currentKt, sea.currentTo, SEA_LIMITS.currentKt);
+  levelRow(ctx, sea, x, top, h, CURRENT_BAND, sea.currentKt, sea.currentTo, limitsOf(sea).currentKt, sea.substitute?.current);
   // Strom gegen Wind: eigener Streifen darunter, unabhängig von der Stärke
   ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.font = "9px system-ui, sans-serif";
   for (const r of runs(sea, x, (i) => !!sea.opposing[i])) {
@@ -191,13 +213,15 @@ export function seaRows(sea) {
     ({ height, label, sea: true, draw: (ctx, grid, view, x, top, h) => draw(ctx, sea, x, top, h) });
   return [
     row(26, ["Wellen", "m"], orNote("wave", "hs", (ctx, s, x, top, h) =>
-      levelRow(ctx, s, x, top, h, h, s.hs, s.waveTo, SEA_LIMITS.waveM))),
+      levelRow(ctx, s, x, top, h, h, s.hs, s.waveTo, limitsOf(s).waveM, s.substitute?.wave))),
     row(18, ["Periode s"], (ctx, s, x, top, h) => textRow(ctx, s, x, top, h, s.period, (v) => num(v), "#546e7a")),
     row(18, ["Länge m"], (ctx, s, x, top, h) => textRow(ctx, s, x, top, h, s.wavelength, (v) => String(Math.round(v)), "#546e7a")),
     row(20, ["See", "z. Kurs"], drawRelative),
     row(38, ["Strömung", "kt"], orNote("current", "currentKt", drawCurrent)),
-    row(18, () => [`Wasser ${tempUnit()}`], orNote("sst", "sst", (ctx, s, x, top, h) =>
-      textRow(ctx, s, x, top, h, s.sst, (v) => String(Math.round(tempToDisplay(v))), "#2980b9"))),
+    row(18, () => [`Wasser ${tempUnit()}`], orNote("sst", "sst", (ctx, s, x, top, h) => {
+      hatch(ctx, s, x, top + 1, h - 2, s.substitute?.sst);
+      textRow(ctx, s, x, top, h, s.sst, (v) => String(Math.round(tempToDisplay(v))), "#2980b9");
+    })),
     row(52, ["Tiefe", "m"], orNote("depth", "depth", drawDepth)),
   ];
 }
@@ -209,17 +233,21 @@ export function seaTip(sea, pos) {
   let i = 0;
   for (let k = 1; k < sea.pos.length; k++) if (Math.abs(sea.pos[k] - pos) < Math.abs(sea.pos[i] - pos)) i = k;
   const f = Number.isFinite, out = [];
+  const limits = limitsOf(sea);
+  const from = (key) => { const n = sea.substitute?.[key]?.[i]; if (n) out.push(`<i>Ersatz: ${n}</i>`); };
   const crit = (v, limit) => (seaLevel(v, limit) === 2 ? " · <b>kritisch</b>" : "");
   if (f(sea.hs[i])) {
-    out.push(`Wellen ${numAt(sea.hs[i], SEA_LIMITS.waveM)} m${f(sea.waveTo[i]) ? ` aus ${dir3(sea.waveTo[i] + 180)}` : ""}${crit(sea.hs[i], SEA_LIMITS.waveM)}`);
+    out.push(`Wellen ${numAt(sea.hs[i], limits.waveM)} m${f(sea.waveTo[i]) ? ` aus ${dir3(sea.waveTo[i] + 180)}` : ""}${crit(sea.hs[i], limits.waveM)}`);
     if (f(sea.period[i])) out.push(`Periode ${num(sea.period[i])} s${f(sea.wavelength[i]) ? ` · Länge ${Math.round(sea.wavelength[i])} m` : ""}`);
     if (sea.relative[i]) out.push(`See ${REL[sea.relative[i]]}`);
+    from("wave");
   }
   if (f(sea.currentKt[i])) {
-    out.push(`Strömung ${numAt(sea.currentKt[i], SEA_LIMITS.currentKt)} kt${f(sea.currentTo[i]) ? ` nach ${dir3(sea.currentTo[i])}` : ""}${crit(sea.currentKt[i], SEA_LIMITS.currentKt)}`);
+    out.push(`Strömung ${numAt(sea.currentKt[i], limits.currentKt)} kt${f(sea.currentTo[i]) ? ` nach ${dir3(sea.currentTo[i])}` : ""}${crit(sea.currentKt[i], limits.currentKt)}`);
     if (sea.opposing[i]) out.push("Strom gegen Wind: steilere See");
+    from("current");
   }
-  if (f(sea.sst[i])) out.push(`Wasser ${num(tempToDisplay(sea.sst[i]))} ${tempUnit()}`);
+  if (f(sea.sst[i])) { out.push(`Wasser ${num(tempToDisplay(sea.sst[i]))} ${tempUnit()}`); from("sst"); }
   if (f(sea.depth[i])) out.push(sea.depth[i] > 0 ? `Tiefe ${num(sea.depth[i])} m` : "über Kartennull (Land oder Watt)");
   return out;
 }
