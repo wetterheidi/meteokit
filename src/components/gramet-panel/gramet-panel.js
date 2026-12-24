@@ -40,7 +40,8 @@
  *
  * Events: `settingschange` (detail: `{ range, layers, xAxis }`, bei Klick auf
  * Höhenbereich-Umschalter oder Ebenen-Checkbox), `close` (Klick auf ×,
- * Host entscheidet, ob/wie das Panel verschwindet -- z. B. `hidden`),
+ * Host entscheidet, ob/wie das Panel verschwindet -- z. B. `hidden`; das
+ * Attribut `no-close` blendet das × aus, wenn der Host anders schließt),
  * `poshover` (detail: `{ pos, index }` bzw. `{ pos: null }` beim Verlassen --
  * die gehoverte Stelle der X-Achse) und `posclick` (detail: `{ pos, index }`,
  * dieselbe Stelle bei einem Klick; ein Zeigerzug im waagerecht scrollenden

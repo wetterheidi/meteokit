@@ -143,6 +143,9 @@ panel.addEventListener("close", () => host.hidden = true);
 Darstellungszustand lebt in der Komponente; **Persistenz ist Sache der Host-App**
 (`settingschange` mitschreiben, beim nächsten Öffnen über `update()` zurückgeben).
 
+Das Attribut `no-close` blendet das × aus, wenn der Host anders schließt (z. B.
+als cockpit-Fenster mit eigenem Reiter).
+
 Path-Modus-Extras: Umschalter „Zeit | Strecke" im Kopf (`xAxis: "time" |
 "dist"`, in `update()` und im `settingschange`-Detail); die Strecke kommt aus
 `profile.dist` (m je Profilpunkt), ersatzweise aus den Gitterspalten.

@@ -94,6 +94,8 @@
 }
 .export-btn { flex: none; white-space: nowrap; }
 .close-btn { font-size: 20px; margin-left: 4px; }
+/* Host-App schließt selbst, z. B. über den Reiter eines cockpit-Fensters */
+:host([no-close]) .close-btn { display: none; }
 .range-toggle + .export-btn { margin-left: 8px; }
 /* Zeit/Strecke-Umschalter: nur im Path-Modus (Punkt-Modus hat nur Zeit). */
 .xaxis-toggle { display: none; margin-left: 6px; }
