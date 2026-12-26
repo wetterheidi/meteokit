@@ -66,6 +66,7 @@ intern und darf sich jederzeit ändern — auch wenn die Datei im Repo sichtbar 
 | `meteokit/modelpick` | `pickModel`, `candidateModels` — bestes Modell am Punkt (feinstes zuerst, Bbox + echte Datenabdeckung geprüft) |
 | `meteokit/apifetch` | `fetchWithFallback`, `fetchJsonWithFallback` (Host-Fallback mit Cooldown; ein 4xx eines Hosts geht vor 5xx/Netzfehler anderer Hosts und löst keinen Cooldown aus; `init` für POST), `modelApiBases`, `getApiSources`/`onApiSourceChange` — welcher Host zuletzt geliefert hat |
 | `meteokit/timefmt` | Anzeige-Zeitzone (`setTimeZone`, `getTimeZone`, `zoneTag`) und Formatierer `fmtClock`, `fmtDate`, `fmtHHMM`, … — Ortszeit oder UTC, analog zu `units` |
+| `meteokit/gpx` | GPX lesen (`parseGPX`, nur im Browser): Tracks und Routen als Linien, Wegpunkte, mit Höhe und Zeit; `thinLine` dünnt lange Linien aus. Genutzt von trajectories und der cockpit-Karte |
 | `meteokit/units` | Einheiten-Singleton: `setUnits`, `fmtWind`, `fmtHeight`, … |
 | `meteokit/column` | `fetchColumn`, `fetchVisibility`, `buildField`, `sampleColumnAtHeight`, `sliceColumnRange`, … |
 | `meteokit/weather` | `fetchSurface`, `fetchModelRunInit`, `nearestIndex`, … |
