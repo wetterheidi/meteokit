@@ -8,12 +8,13 @@
  *    Niederschlagsrate und -phase, Sonnenstand (gerechnet).
  *  - Annahme (NICHT kalibriert): Tropfenradius 10 µm, Eisteilchenradius 40 µm;
  *    Wassergehalt dort, wo das Modell Bedeckung, aber kein Kondensat führt
- *    (`fallbackCondensate`); Quell-/Schichtcharakter aus dem
- *    Temperaturgradienten (`cumuliformity`); Form der Konvektionstürme.
+ *    (`fallbackCondensate`); Wolkengattung je Schicht (`genera.js`), aus ihr
+ *    Quell-, Zellen- oder Schleierform; Form der Konvektionstürme.
  *  - Illustration: jede einzelne Wolkenkontur (Rauschen im Shader).
  */
 import { iceFraction } from "../../clouds.js";
 import { sunAltitude } from "../../astro.js";
+import { cloudForms } from "./genera.js";
 
 export const Z_TOP = 16000;      // m AGL, Oberrand der Feldtextur
 export const Z_POW = 1.7;        // z = Z_TOP * s^Z_POW, feiner am Boden
@@ -36,15 +37,6 @@ const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t
 const fin = (v, d = 0) => (Number.isFinite(v) ? v : d);
 const hash = (n) => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
 
-/** Feuchtadiabatischer Gradient (K/m) bei T (K) und p (Pa). */
-function moistLapse(T, p) {
-  const tc = T - KELVIN;
-  const es = 611.2 * Math.exp((17.62 * tc) / (243.12 + tc));
-  const rs = (0.622 * es) / Math.max(p - es, 1);
-  const L = 2.5e6, Rd = 287, cp = 1005;
-  return (9.81 * (1 + (L * rs) / (Rd * T))) / (cp + (L * L * rs * 0.622) / (Rd * T * T));
-}
-
 /** Ersatz-Wassergehalt (g/m³ IN der Wolke): 40 % des adiabatischen Werts über
  *  der Schichtuntergrenze, gemischtphasig nach `iceFraction`. */
 function fallbackCondensate(tC, aboveBaseM) {
@@ -55,14 +47,14 @@ function fallbackCondensate(tC, aboveBaseM) {
 }
 
 /** Säulenwerte je Modelllevel einer Stunde. */
-function columnOptics(grid, i, cloudFrac, useFallback, stats) {
+function columnOptics(grid, i, forms, useFallback, stats) {
   const { nk } = grid, o = i * nk;
-  const out = { z: [], cf: [], lwc: [], iwc: [], cum: [], T: [] };
+  const out = { z: [], cf: [], lwc: [], iwc: [], T: [], cu: [], kind: [], fine: [], base: [] };
   let base = NaN;
   for (let k = 0; k < nk; k++) {
     const ix = o + k, z = grid.z[ix], T = grid.T[ix], p = grid.p[ix];
     if (!Number.isFinite(z) || !Number.isFinite(T)) continue;
-    const cf = clamp(fin(cloudFrac[ix]), 0, 1);
+    const cf = clamp(fin(forms.cf[ix]), 0, 1);
     const rho = fin(p, 101325 * Math.exp(-z / 8000)) / (287 * T);
     let lwc = 0, iwc = 0;
     if (cf >= MIN_CF) {
@@ -76,29 +68,30 @@ function columnOptics(grid, i, cloudFrac, useFallback, stats) {
         if (useFallback) ({ lwc, iwc } = fallbackCondensate(T - KELVIN, z - base));
       }
     } else base = NaN;
-    // Quellcharakter: Gradient über ±1 Level gegen feuchtadiabatisch
-    const a = o + Math.max(0, k - 1), b = o + Math.min(nk - 1, k + 1);
-    const gamma = -(grid.T[b] - grid.T[a]) / Math.max(1, grid.z[b] - grid.z[a]);
-    const cum = smooth(-0.0015, 0.0008, gamma - moistLapse(T, fin(p, 1e5))) * smooth(60, 500, z);
     out.z.push(z); out.cf.push(lwc + iwc > 0 ? cf : 0); out.lwc.push(lwc); out.iwc.push(iwc);
-    out.cum.push(fin(cum)); out.T.push(T - KELVIN);
+    out.T.push(T - KELVIN);
+    for (const key of FORM) out[key].push(forms[key][ix]);
   }
   return out;
 }
 
+/** Formgrößen aus genera.js, wie der Gehalt mit der Bedeckung gewichtet. */
+const FORM = ["cu", "kind", "fine", "base"];
+const IN_CLOUD = ["lwc", "iwc", ...FORM];
+
 /** Säule auf das feste Höhenraster interpolieren. */
 function resample(c) {
-  const r = { cf: new Float32Array(NZ), lwc: new Float32Array(NZ), iwc: new Float32Array(NZ), cum: new Float32Array(NZ), T: new Float32Array(NZ) };
+  const r = Object.fromEntries(["cf", "T", ...IN_CLOUD].map((key) => [key, new Float32Array(NZ)]));
   let k = 0;
   for (let j = 0; j < NZ; j++) {
     const z = zOf(j);
     while (k < c.z.length - 2 && c.z[k + 1] < z) k++;
     const f = clamp((z - c.z[k]) / Math.max(1, c.z[k + 1] - c.z[k]), 0, 1);
-    for (const key of ["cf", "cum", "T"]) r[key][j] = mix(c[key][k], c[key][k + 1], f);
+    for (const key of ["cf", "T"]) r[key][j] = mix(c[key][k], c[key][k + 1], f);
     // Gehalt mit der Bedeckung gewichtet mitteln: am Rand soll die Wolke
     // schmaler, nicht dünner werden.
     const wa = c.cf[k] * (1 - f), wb = c.cf[k + 1] * f, w = wa + wb;
-    for (const key of ["lwc", "iwc"]) r[key][j] = w > 1e-4 ? (c[key][k] * wa + c[key][k + 1] * wb) / w : 0;
+    for (const key of IN_CLOUD) r[key][j] = w > 1e-4 ? (c[key][k] * wa + c[key][k + 1] * wb) / w : 0;
   }
   return r;
 }
@@ -147,8 +140,8 @@ function lightDir(elev, tSec, lat, lon, day, dir) {
  * @param sea     Seeteil der Host-App oder null (färbt den Boden als Wasser)
  * @param posOf   Bildanteil 0..1 -> `grid.pos`, `fracOf` die Umkehrung; ohne
  *   beide läuft die X-Achse linear in `grid.pos`
- * @returns {{ nx, nz, cloud: Float32Array (cf, lwc, iwc, cum),
- *   light: Float32Array (diffuse Transmission, –, –, –),
+ * @returns {{ nx, nz, cloud: Float32Array (cf, lwc, iwc, cu),
+ *   light: Float32Array (diffuse Transmission, kind, fine, base in km),
  *   cols: Float32Array (COL_ROWS Zeilen à nx RGBA), stats }}
  */
 export const COL_ROWS = 8;
@@ -158,10 +151,11 @@ export function buildFields(grid, view, { fallback = true, towers = true, terrai
   const nx = isPath ? Math.min(2048, Math.max(1025, (nt - 1) * SUB + 1)) : (nt - 1) * SUB + 1;
   const p0 = grid.pos[0], span = grid.pos[nt - 1] - p0;
   const at = locate(grid.pos, nx, posOf ?? ((f) => p0 + span * f));
-  const { cloudFrac } = view;
+  const forms = cloudForms(grid, view);
   const stats = { cloudy: 0, empty: 0, towers: 0 };
   const hours = [];
-  for (let i = 0; i < nt; i++) hours.push(resample(columnOptics(grid, i, cloudFrac, fallback, stats)));
+  for (let i = 0; i < nt; i++) hours.push(resample(columnOptics(grid, i, forms, fallback, stats)));
+  softenForms(hours);
 
   const cloud = new Float32Array(nx * NZ * 4), light = new Float32Array(nx * NZ * 4);
   for (let x = 0; x < nx; x++) {
@@ -173,10 +167,12 @@ export function buildFields(grid, view, { fallback = true, towers = true, terrai
       cloud[o] = w;
       cloud[o + 1] = w > 1e-4 ? (a.lwc[j] * wa + b.lwc[j] * wb) / w : 0;
       cloud[o + 2] = w > 1e-4 ? (a.iwc[j] * wa + b.iwc[j] * wb) / w : 0;
-      cloud[o + 3] = mix(a.cum[j], b.cum[j], f);
+      const blend = (key) => (w > 1e-4 ? (a[key][j] * wa + b[key][j] * wb) / w : 0);
+      cloud[o + 3] = blend("cu");
+      light[o + 1] = blend("kind"); light[o + 2] = blend("fine"); light[o + 3] = blend("base") / 1000;
     }
   }
-  if (towers) addTowers(cloud, nx, hours, view.cb, stats, Array.from(grid.pos, fracOf ?? ((p) => (p - p0) / span)));
+  if (towers) addTowers(cloud, light, nx, hours, view.cb, stats, Array.from(grid.pos, fracOf ?? ((p) => (p - p0) / span)));
 
   // Licht von oben: mittlere optische Dicke über dem Punkt
   for (let x = 0; x < nx; x++) {
@@ -191,6 +187,24 @@ export function buildFields(grid, view, { fallback = true, towers = true, terrai
   }
   blurLight(light, nx, Math.max(2, Math.round((0.6 * (nx - 1)) / (nt - 1))));
   return { nx, nz: NZ, cloud, light, cols: buildColumns(grid, view, nx, at, terrain, sea), stats };
+}
+
+/** Die Gattung springt von Stunde zu Stunde (Sc, Cu, Sc …), wenn eine Schwelle
+ *  knapp verfehlt wird. Formgrößen deshalb mit den Nachbarspalten 1-2-1 mitteln,
+ *  gewichtet mit der Bedeckung; die Basis bleibt, wie sie ist. */
+function softenForms(hours) {
+  const keys = ["cu", "kind", "fine"];
+  const old = hours.map((h) => Object.fromEntries(keys.map((key) => [key, h[key].slice()])));
+  hours.forEach((h, i) => {
+    for (let j = 0; j < NZ; j++) {
+      let w = 0; const sum = [0, 0, 0];
+      for (let d = -1; d <= 1; d++) if (hours[i + d]) {
+        const g = hours[i + d].cf[j] * (d ? 1 : 2);
+        w += g; keys.forEach((key, n) => { sum[n] += old[i + d][key][j] * g; });
+      }
+      if (w > 1e-4) keys.forEach((key, n) => { h[key][j] = sum[n] / w; });
+    }
+  });
 }
 
 /** Texturspalten liegen gleichmäßig im BILD, die Gitterspalten einer Route
@@ -232,7 +246,7 @@ function blurLight(light, nx, r) {
  *  Der Rand läuft weich aus, damit das Rauschen im Shader die Kontur formt
  *  (Blumenkohl statt glatter Säule). Breiten in Gitterspalten.
  *  `at`: Lage der Gitterspalten im Bild, 0..1. */
-function addTowers(cloud, nx, hours, cb, stats, at) {
+function addTowers(cloud, light, nx, hours, cb, stats, at) {
   const unit = Math.max(1 / (at.length - 1), 1 / 48), per = (nx - 1) * unit; // Texturspalten je Einheit
   const bump = (v) => { const i = Math.floor(v), f = smooth(0, 1, v - i); return mix(hash(i), hash(i + 1), f); };
   (cb ?? []).forEach((c, i) => {
@@ -261,6 +275,7 @@ function addTowers(cloud, nx, hours, cb, stats, at) {
         cloud[o + 1] = Math.max(cloud[o + 1], isAnvil ? 0 : clamp(0.0018 * (z - c.base) * 0.35, 0.1, 0.9) * (1 - ice));
         cloud[o + 2] = Math.max(cloud[o + 2], isAnvil ? mix(0.12, 0.03, dx / reach) : 0.6 * ice);
         cloud[o + 3] = isAnvil ? 0.35 : 1;
+        light[o + 1] = light[o + 2] = 0; light[o + 3] = isAnvil ? 0 : c.base / 1000;
       }
     }
   });

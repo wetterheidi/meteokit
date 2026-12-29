@@ -12,6 +12,7 @@ import { createRenderer } from "./gl.js";
 
 export { buildFields, precipByHour, NZ, COL_ROWS, zOf } from "./fields.js";
 export { createRenderer } from "./gl.js";
+export { cloudForms } from "./genera.js";
 
 const KEEP = 2;            // fertige Bilder (z. B. mit/ohne echtes Gelände)
 const MAX_SCALE = 1.5;     // feiner bringt bei weichen Wolken nichts Sichtbares

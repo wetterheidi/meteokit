@@ -603,7 +603,7 @@ export function renderGramet(host, grid, view, state = {}) {
       credit.style.cssText = `font:10px system-ui,sans-serif;color:${MUTED};padding:2px 4px;`;
       host.append(credit);
     }
-    setupHover(host, canvas, axis, grid, { x, y, mainTop, mainBot, chartBot, view, isPath, sea, seaTop });
+    setupHover(host, canvas, axis, grid, { x, y, mainTop, mainBot, chartBot, view, isPath, sea, seaTop, isNatural });
     // Cursor-Overlay neu aufbauen und den zuletzt gesetzten Wert wieder
     // anwenden: ein Redraw (Resize, Ebenenwechsel) wirft das ganze DOM weg,
     // die von der Host-App gesetzte Position soll das aber überleben.
@@ -2290,10 +2290,18 @@ function drawPathStopMarker(ctx, x, top, bot, reason) {
   ctx.restore();
 }
 
+// Naturansicht: Gattung der Schicht unter dem Zeiger. Sie bestimmt dort die
+// Wolkenform und ist aus dem Modell abgeleitet, keine Modellausgabe.
+function genusTip(isNatural, grid, view, i, hAgl) {
+  if (!isNatural || !natural) return [];
+  const L = natural.cloudForms(grid, view).layers[i].find((l) => l.short && hAgl >= l.base && hAgl <= l.top);
+  return L ? [`${L.name} (abgeleitet) ${fmtHeight(L.base)} bis ${fmtHeight(L.top)} über Grund`] : [];
+}
+
 // --- Hover (DOM-Overlay) -------------------------------------------------------
 
 function setupHover(host, canvas, axis, grid, info) {
-  const { x, y, mainTop, mainBot, chartBot, view, isPath, sea, seaTop } = info;
+  const { x, y, mainTop, mainBot, chartBot, view, isPath, sea, seaTop, isNatural } = info;
   host.style.position = host.style.position || "relative";
   const tip = document.createElement("div");
   tip.className = "gm-tip";
@@ -2419,6 +2427,7 @@ function setupHover(host, canvas, axis, grid, info) {
       `Temp ${fmtTemp(s.T - 273.15)}${Number.isFinite(s.p) ? ` · θ ${Math.round(s.T * Math.pow(1e5 / s.p, 0.2857))} K` : ""}`,
       `Wind ${fmtDir(dir)} ${fmtWind(s.spd)}${Number.isFinite(s.w) ? ` · w ${s.w >= 0 ? "+" : "−"}${num(Math.abs(s.w))} m/s` : ""}`,
       `Wolken ${Math.round((s.cloudFrac || 0) * 100)} %`,
+      ...genusTip(isNatural, grid, view, i, hAgl),
       `WW (Boden) ${ww}`,
       `Nd (Vorstunde) ${amount}${snow}`,
     ].join("<br>");

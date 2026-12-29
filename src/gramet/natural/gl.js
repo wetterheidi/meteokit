@@ -28,7 +28,7 @@ uniform float uOffX;      // linker Rand der Kachel, Gerätepixel
 uniform float uGround;    // Höhe des Bodenstreifens, CSS-px
 uniform float uZMin, uZMax, uNx, uSeed, uExposure;
 uniform bool uCover;      // Messmodus: gibt nur die Wolkendeckung (1 - T) aus
-uniform vec2 uCurve[7];   // Bedeckung -> Rauschanteil (Schicht, Quell), s. COVER_CURVE
+uniform float uCurve[35]; // Bedeckung -> Rauschanteil je Charakter, s. COVER_CURVE
 out vec4 frag;
 
 const int STEPS = 44, LSTEPS = 6;
@@ -44,10 +44,12 @@ vec2 fieldUV(float u, float z){
   return vec2((clamp(u,0.,1.)*(uNx-1.)+.5)/uNx, pow(clamp(z,0.,${Z_TOP.toFixed(1)})/${Z_TOP.toFixed(1)}, ${(1 / Z_POW).toFixed(6)}));
 }
 
-vec2 curveAt(float cf){
+float curveAt(float cf, float cu, float cell, float small){
   const float K[7] = float[7](0.,.1,.25,.5,.75,.9,1.);
   int i = 0; while (i < 5 && K[i+1] < cf) i++;
-  return mix(uCurve[i], uCurve[i+1], sat((cf-K[i])/(K[i+1]-K[i])));
+  float w = sat((cf-K[i])/(K[i+1]-K[i])), c[5];
+  for (int t=0;t<5;t++) c[t] = mix(uCurve[i*5+t], uCurve[i*5+5+t], w);
+  return mix(c[0], mix(c[1],c[2],small), cell)*(1.-cu) + mix(c[3],c[4],small)*cu;
 }
 
 // Modellgelände (m AMSL): Wolken, Dunst und Niederschlag sind Höhen über Grund
@@ -62,36 +64,61 @@ float density(vec3 P, bool fine, out float ice){
   if (agl < 0.) return 0.;
   vec3 q = P/gPeriod + uSeed;
   vec4 warp = texture(uNoise, q*.37 + .31);
+  // Form nach Gattung (genera.js): cu Quellwolke, kind < 0 zellig, > 0 Schleier
+  vec2 uv0 = fieldUV(P.x/gWidthM, agl);
+  float cu0 = texture(uCloud, uv0).w, cell0 = max(-texture(uLight, uv0).y, 0.);
   // Ränder verwerfen: Quellwolken nach oben ausbeulen, Schichten kaum
-  float cum0 = texture(uCloud, fieldUV(P.x/gWidthM, agl)).w;
   float low = smoothstep(0., 900., agl);
-  float amp = mix(.05, .30, cum0)*gPeriod*low;
+  float amp = mix(mix(.04, .10, cell0), .30, cu0)*gPeriod*low;
   float bulge = texture(uNoise, q*1.1).r - .35;
   float u = (P.x + (warp.b-.5)*gPeriod*.5)/gWidthM;
   float z = agl - bulge*amp*(.35 + .65*step(0., bulge));
-  vec4 f = texture(uCloud, fieldUV(u, z));
+  vec2 uv = fieldUV(u, z);
+  vec4 f = texture(uCloud, uv);
   if (f.x < .02) return 0.;
+  vec4 k = texture(uLight, uv);
   ice = f.z/(f.y + f.z + 1e-6);
+  float cu = f.w, cell = max(-k.y,0.)*(1.-cu), deck = max(k.y,0.)*(1.-cu), small = k.z;
+  float fib = smoothstep(.75,1.,ice)*(1.-smoothstep(.3,1.,cu))*(1.-cell);
+  deck *= 1. - .75*fib; // Eisschleier behalten ihre Fasern
 
-  // Drei Wolkencharaktere aus demselben Rauschen
-  float puff   = texture(uNoise, q).r;
-  float sheet  = texture(uNoise, q*vec3(.42,1.5,.6) + .17).r;
-  vec3 qs = vec3(q.x*.22 + q.y*.55, q.y*2.6 + (warp.b-.5)*.5, q.z*.9);
-  float fibre  = texture(uNoise, qs).b*.6 + texture(uNoise, qs*vec3(2.,3.1,2.)+.5).b*.4;
-  float fib = smoothstep(.75,1.,ice)*(1.-smoothstep(.3,1.,f.w));
-  float n = mix(mix(sheet, puff, f.w), fibre, fib);
+  // Ein Rauschen je Charakter. Zellen flach und breit, Quellwolken senkrecht
+  // gestreckt: ein Turm ist über seine ganze Höhe derselbe.
+  float n = 0.;
+  if (cu + cell < .99) n = texture(uNoise, q*vec3(.42,1.5,.6) + .17).r;
+  if (cell > .01) {
+    vec3 qc = q*vec3(.55,.85,1.) + .23;
+    float c = 0.;
+    if (small < .98) c += (1.-small)*texture(uNoise, qc).r;
+    if (small > .02) c += small*texture(uNoise, qc*2.3 + .4).r;
+    n = mix(n, c, cell/(1.-cu));
+  }
+  if (cu > .01) {
+    vec3 qp = q*vec3(1.,.6,1.);
+    float c = 0.;
+    if (small < .98) c += (1.-small)*texture(uNoise, qp).r;
+    if (small > .02) c += small*texture(uNoise, qp*2. + .4).r;
+    n = mix(n, c, cu);
+  }
+  if (fib > .01) {
+    vec3 qs = vec3(q.x*.22 + q.y*.55, q.y*2.6 + (warp.b-.5)*.5, q.z*.9);
+    n = mix(n, texture(uNoise, qs).b*.6 + texture(uNoise, qs*vec3(2.,3.1,2.)+.5).b*.4, fib);
+  }
 
   // Cirrus bleibt unkorrigiert, dort bestimmt der Eisgehalt die Durchsicht
-  vec2 cv = curveAt(f.x);
-  float thr = 1. - mix(mix(cv.x, cv.y, f.w), f.x, fib);
-  float soft = mix(mix(.22,.10,f.w), .55, fib);
+  float thr = 1. - mix(curveAt(f.x, cu, cell, small), f.x, fib);
+  float soft = mix(mix(mix(.22,.14,cell),.10,cu), .55, fib);
   float d = sat((n - thr)/soft + smoothstep(.93,1.,f.x));
+  // Schleier: die Bedeckung ist Dichte, nicht Flächenanteil
+  if (deck > .01) d = mix(d, f.x*(.72 + .56*mix(texture(uNoise, q*vec3(.3,1.1,.5)+.6).b, n, .5*fib)), deck);
+  // Flache Untergrenze der Quellwolken
+  if (cu > .01) d *= mix(1., smoothstep(0., .02*gPeriod, agl - k.w*1000.), cu);
   if (d <= 0.) return 0.;
   if (fine && fib < .9){
     float det = texture(uNoise, q*3.7 + warp.b*.3).g*.6 + texture(uNoise, q*8.3).g*.4;
-    d = sat(d - (1.-d)*det*mix(.5,1.5,f.w));
+    d = sat(d - (1.-d)*det*mix(mix(.5,1.,cell),1.5,cu)*(1.-deck));
   }
-  d *= mix(.55 + .9*n, .15 + 1.7*n*n, fib);
+  d *= mix(.55 + .9*n, .15 + 1.7*n*n, fib*(1.-deck));
   return d*(.15*f.y + .041*f.z);
 }
 
@@ -315,12 +342,15 @@ export async function buildNoise(N = 80) {
 // --- WebGL ------------------------------------------------------------------------
 
 /** Der Blick durch die Tiefe der Scheibe schließt Lücken: 25 % je Tiefenschicht
- *  sähen aus wie 66 % (Schicht) bzw. 84 % (Quell). Die Kennlinie kehrt das um,
- *  damit die SICHTBARE Fläche der Modellbedeckung entspricht. Gemessen mit
- *  `cover: true` an gleichförmigen Testfeldern; gilt nur für die aktuellen
- *  Rausch-, Tiefen- und Wassergehaltswerte. Paare [Schicht, Quell] an den
- *  Bedeckungen 0, 10, 25, 50, 75, 90, 100 %. */
-export const COVER_CURVE = [[0.045, 0.045], [0.069, 0.057], [0.102, 0.076], [0.175, 0.119], [0.31, 0.2], [0.46, 0.31], [1, 1]];
+ *  sähen aus wie 60 bis 85 %. Die Kennlinie kehrt das um, damit die SICHTBARE
+ *  Fläche der Modellbedeckung entspricht. Gemessen mit `cover: true` an
+ *  gleichförmigen Testfeldern; gilt nur für die aktuellen Rausch-, Tiefen- und
+ *  Wassergehaltswerte. Zeilen: Bedeckung 0, 10, 25, 50, 75, 90, 100 %; Spalten:
+ *  Schicht, Zellen grob, Zellen fein, Quell grob, Quell fein. */
+export const COVER_CURVE = [
+  [0.047, 0.044, 0.044, 0.038, 0.036], [0.073, 0.067, 0.067, 0.058, 0.055], [0.108, 0.086, 0.089, 0.077, 0.073],
+  [0.183, 0.133, 0.136, 0.12, 0.114], [0.305, 0.211, 0.217, 0.202, 0.192], [0.451, 0.325, 0.332, 0.321, 0.302], [1, 1, 1, 1, 1],
+];
 
 let noise = null; // einmal je Seite, überlebt einen verlorenen GL-Kontext
 
@@ -365,7 +395,7 @@ export async function createRenderer(canvas) {
     /** @param alive liefert false, wenn das Bild nicht mehr gebraucht wird
      *  @returns {Promise<{ canvas, ms }|null>} neue 2D-Fläche und Zeichendauer,
      *  null wenn abgebrochen. Immer nur ein Aufruf zur Zeit. */
-    async draw(fields, { width, height, scale, zMin = 0, zMax, groundPx, seed, exposure = 1, cover = false, alive = () => true }) {
+    async draw(fields, { width, height, scale, zMin = 0, zMax, groundPx, seed, exposure = 1, cover = false, curve = COVER_CURVE, alive = () => true }) {
       const W = Math.round(width * scale), H = Math.round(height * scale);
       const out = document.createElement("canvas");
       out.width = W; out.height = H;
@@ -377,7 +407,7 @@ export async function createRenderer(canvas) {
       gl.uniform2f(loc("uRes"), W, H); gl.uniform1f(loc("uPxScale"), scale); gl.uniform1f(loc("uGround"), groundPx);
       gl.uniform1f(loc("uZMin"), zMin); gl.uniform1f(loc("uZMax"), zMax); gl.uniform1f(loc("uNx"), fields.nx);
       gl.uniform1f(loc("uSeed"), seed); gl.uniform1f(loc("uExposure"), exposure);
-      gl.uniform1i(loc("uCover"), cover ? 1 : 0); gl.uniform2fv(loc("uCurve"), COVER_CURVE.flat());
+      gl.uniform1i(loc("uCover"), cover ? 1 : 0); gl.uniform1fv(loc("uCurve"), curve.flat());
       const t0 = performance.now();
       let since = t0;
       for (let x = 0; x < W; x += TILE) {
