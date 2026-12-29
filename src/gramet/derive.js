@@ -562,6 +562,14 @@ function snowLineAt(grid, i) {
   return anyAbove ? NaN : -Infinity;
 }
 
+/** Schnee oder Schneegriesel im METAR-Kürzel. "TS" vorher entfernen: in "TSGR"
+ *  (Gewitter mit Hagel, Code 96/99) steckt sonst zufällig "SG", und es fiele
+ *  Schnee bis zum Boden, auch bei 15 °C. */
+function isSnowLabel(label) {
+  const wx = label.replace("TS", "");
+  return wx.includes("SN") || wx.includes("SG");
+}
+
 /**
  * Niederschlagseintrag je Stunde: `weather_code` (als METAR-Kürzel, dieselbe
  * Tabelle wie die Wetter-Zeile) entscheidet OB und ALS WAS gezeichnet wird,
@@ -616,7 +624,7 @@ function precipEntries(grid, cloudBase, fogCols, cbCols) {
     // macht (`!hasWx`) -- sonst überstimmt ein einzelner, oft marginaler
     // Modellwert einen expliziten "RA"/"SHRA"-Code (s. Feedback: Schnee bis
     // zum Boden bei 23°C Bodentemperatur und Nullgradgrenze auf 4000m).
-    const isSnow = label.includes("SN") || label.includes("SG")
+    const isSnow = isSnowLabel(label)
       || (!hasWx && Number.isFinite(surface.snow[i]) && surface.snow[i] > 0);
     // Nominale Mindestrate, wenn nur weather_code (nicht die Menge) den
     // Niederschlag anzeigt -- sonst bliebe der Vorhang trotz "-RA" unsichtbar.
@@ -641,10 +649,11 @@ function precipEntries(grid, cloudBase, fogCols, cbCols) {
  *     darunter gemischt.
  *   - Regen/Niesel (auch FZ, SH, TS): Tw-Grenze; liegt die nicht über dem
  *     Boden (Widerspruch zum Code), die 0-°C-Isotherme wie bisher.
- *   - Kein Modellwetter (nur Menge): Tw-Grenze, sonst 0-°C-Isotherme.
+ *   - Hagelgewitter ("TSGR") und kein Modellwetter (nur Menge): Tw-Grenze,
+ *     sonst 0-°C-Isotherme.
  */
 function phaseHeights(label, hasWx, twZ, freezingZ) {
-  const hasSnow = hasWx && (label.includes("SN") || label.includes("SG"));
+  const hasSnow = hasWx && isSnowLabel(label);
   const hasRain = hasWx && (label.includes("RA") || label.includes("DZ"));
   if (hasSnow && !hasRain) return { snowZ: -Infinity, mixBelowZ: NaN };
   if (hasSnow && hasRain) {
