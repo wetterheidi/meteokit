@@ -15,6 +15,12 @@
  * (s. `groundSpeedRow`). `state.sea` (nur Path-Modus) hängt den Seeteil an:
  * Wellen, Strömung, Wassertemperatur, Tiefe (s. rows/sea.js).
  *
+ * `state.look: "natural"` (sonst klassisch) ersetzt Himmel, Dunst, Wolken,
+ * Niederschlag und Boden durch das beleuchtete Bild aus `natural/`; Linien,
+ * Gefahren, Achsen, Zeilen, Hover und Cursor sind in beiden Ansichten
+ * derselbe Code. Die Höhenachse ist dort immer linear. Das Bild kommt
+ * nachträglich (`host.__gmReady`), scheitert es, meldet `state.onLookError`.
+ *
  * HÖHENREFERENZ: Punkt-Modus plottet AGL (wie bisher), der PATH-Modus plottet
  * AMSL mit der Modell-Orographie als Silhouette in der Haupttafel (Ogimet-
  * Konvention) — s. Kommentar an `amslGrid()`/`drawModelTerrain()`. `zMin`/
@@ -304,6 +310,13 @@ const DEFAULT_ROWS = ["wind", "gust", "visibility", "weather", "tempdew", "press
 // aufsummieren und jede Größenänderung mehrfach neu zeichnen.
 const RESIZE_DEBOUNCE_MS = 150;
 
+// Naturansicht: Modul erst beim ersten Bedarf laden (Shader und Rauschen
+// braucht nicht, wer klassisch bleibt).
+let natural = null;
+const loadNatural = async () => (natural ??= await import("./natural/index.js"));
+// Bodenstreifen etwas höher als klassisch: er zeigt Schnee und Nässe.
+const NATURAL_GROUND_H = 22;
+
 export function renderGramet(host, grid, view, state = {}) {
   host.__gmObserver?.disconnect();
 
@@ -325,7 +338,8 @@ export function renderGramet(host, grid, view, state = {}) {
     // Zeile aus `profile.speed` (s. `groundSpeedRow`), ganz oben, weil sie
     // die Flugplanung betrifft und nicht die Wetterlage am Boden.
     const rows = (state.activeRows ?? DEFAULT_ROWS).filter((id) => ROW_DEFS[id]).map((id) => ROW_DEFS[id]);
-    if (isPath && state.profile?.speed?.length === state.profile.pos?.length) rows.unshift(groundSpeedRow(state.profile));
+    const isNatural = state.look === "natural";
+    if (isPath && state.profile?.speed?.length && state.profile.speed.length === state.profile.pos?.length) rows.unshift(groundSpeedRow(state.profile));
     const sea = isPath && state.sea?.pos?.length ? state.sea : null;
     if (sea) rows.push(...seaRows(sea));
     // Path-Modus: AMSL-Projektion NUR fürs Rendering (`grid.z`/`view` bleiben
@@ -340,7 +354,8 @@ export function renderGramet(host, grid, view, state = {}) {
     // Log-Achse ergibt auf AMSL wenig Sinn (der log-Nullpunkt läge auf
     // Meereshöhe, nicht am Boden) -- Path-Modus default daher linear wie das
     // Ogimet-Original; ein explizites `state.axis` gewinnt weiterhin.
-    const lin = state.axis ? state.axis === "lin" : isPath;
+    // Naturansicht immer linear: gestauchte Wolken sähen nicht nach Wolken aus.
+    const lin = isNatural || (state.axis ? state.axis === "lin" : isPath);
     let hMinData, hMaxData;
     if (isPath) {
       // AMSL-Spanne: tiefster Modell-Boden bis höchstes Level über allen
@@ -367,9 +382,10 @@ export function renderGramet(host, grid, view, state = {}) {
     // Nie unter den Datenboden drücken -- ein Pfad über Hochgebirge könnte
     // sonst theoretisch einen Deckel unterhalb von `hMinData` bekommen.
     hMaxData = Math.max(hMinData + 100, Math.min(hMaxData, fullRangeTop(rview.tropopause)));
-    const zMin = state.zMin ?? hMinData, zMax = state.zMax ?? hMaxData;
+    // Naturansicht am Punkt ab Grund, der Boden schließt direkt an
+    const zMin = isNatural && !isPath ? 0 : state.zMin ?? hMinData, zMax = state.zMax ?? hMaxData;
     // Path-Modus ohne Bodenstreifen -- das Gelände sitzt in der Haupttafel.
-    const stripH = isPath ? 0 : GROUND_H;
+    const stripH = isPath ? 0 : isNatural ? NATURAL_GROUND_H : GROUND_H;
     const axisH = isPath ? AXIS_H.path : AXIS_H.point;
 
     // Spannweite in `pos`-Einheiten (Point-Modus: Sekunden = `times`-Spanne,
@@ -418,22 +434,23 @@ export function renderGramet(host, grid, view, state = {}) {
     const y = makeYScale(mainTop, mainBot, zMin, zMax, lin);
 
     const toggles = state.layerToggles ?? {};
-    drawBackground(ctx, rgrid, rview, x, y, mainTop, mainBot);
+    if (!isNatural) drawBackground(ctx, rgrid, rview, x, y, mainTop, mainBot);
     // FG/BR/HZ gemeinsam als ein Schleier (s. `drawFogHaze`/`hazeColorAlpha`)
     // vor Wolken/Hazards/Niederschlag, damit die auf dem Schleier noch klar
     // lesbar bleiben statt darin zu verschwimmen.
-    drawFogHaze(ctx, rgrid, rview, x, y, mainTop, mainBot, groundAt);
+    if (!isNatural) drawFogHaze(ctx, rgrid, rview, x, y, mainTop, mainBot, groundAt);
     // Zellzerlegung einmal ziehen: Schaft, Amboss und Symbol müssen auf demselben
     // Turm sitzen (s. `cbCells`).
     const cells = toggles.cb !== false ? cbCells(rgrid, rview.cb, x, y) : [];
-    if (toggles.cb !== false) drawCbShafts(ctx, cells, x, y);
-    if (toggles.clouds !== false) drawClouds(ctx, rgrid, view.cloudFrac, x, y);
+    if (toggles.cb !== false && !isNatural) drawCbShafts(ctx, cells, x, y);
+    if (toggles.clouds !== false && !isNatural) drawClouds(ctx, rgrid, view.cloudFrac, x, y);
     if (toggles.cb !== false) {
-      drawCbAnvils(ctx, cells, x, y);
-      drawCbGlyphs(ctx, cells);
+      if (!isNatural) drawCbAnvils(ctx, cells, x, y);
+      // Türme außerhalb des Ausschnitts sind auf dessen Rand geklemmt: kein Symbol
+      drawCbGlyphs(ctx, isNatural ? cells.filter((c) => c.yBot - c.yTop > 4) : cells);
     }
     const seed = hashSeed(`${grid.meta.lat},${grid.meta.lon},${grid.meta.elevation},${times[0]}`);
-    if (toggles.precip !== false) drawPrecip(ctx, rview.precip, pos, x, y, seed, groundAt);
+    if (toggles.precip !== false && !isNatural) drawPrecip(ctx, rview.precip, pos, x, y, seed, groundAt);
     // Vertikalwind opt-in (Default aus), ÜBER Wolken/Niederschlag, aber unter
     // den Hazards: zuerst lag er unter den Wolken, verschwand dann aber bei
     // dichter Bewölkung fast vollständig -- gerade bei Wellen mit Lenticularis-/
@@ -445,9 +462,12 @@ export function renderGramet(host, grid, view, state = {}) {
     // -- die Kontur-Füllung ist transparent genug (s. `drawHazardArea`), dass die
     // Wolkentextur durchscheint.
     if (toggles.hazards !== false) {
-      drawHazardArea(ctx, rgrid, rview.hazards.icing, ICING_STYLES, x, y);
+      // Die Stufen liegen übereinander: in der Naturansicht dünner füllen, sonst
+      // verschwindet darunter genau die Wolke, um die es geht.
+      const hazardFill = isNatural ? "14" : "33";
+      drawHazardArea(ctx, rgrid, rview.hazards.icing, ICING_STYLES, x, y, hazardFill);
       drawIcingSevereGlyphs(ctx, rgrid, rview.hazards.icing, x, y);
-      drawHazardArea(ctx, rgrid, rview.hazards.turbulence, TURB_STYLES, x, y);
+      drawHazardArea(ctx, rgrid, rview.hazards.turbulence, TURB_STYLES, x, y, hazardFill);
       drawTurbulenceSevereGlyphs(ctx, rgrid, rview.hazards.turbulence, x, y);
     }
     // Opt-in wie die Windfiedern (Default aus): die Linienschar belastet die
@@ -483,8 +503,15 @@ export function renderGramet(host, grid, view, state = {}) {
     // eingeblendet ist (die 120-m-Regel zählt über REALEM Grund), sonst der
     // Modell-Orographie.
     const showRealTerrain = isPath && state.terrain && toggles.terrain !== false;
-    if (isPath) drawModelTerrain(ctx, grid, rview, x, y, mainBot);
-    if (showRealTerrain) drawRealTerrainOverlay(ctx, state.terrain, x, y, mainBot);
+    if (isPath && isNatural) {
+      // Den Boden selbst zeichnet das Bild (echtes Gelände, falls eingeschaltet,
+      // sonst Modellgelände): hier nur die Linien darüber wegnehmen.
+      clearGround(ctx, grid, showRealTerrain ? state.terrain : null, x, y, mainTop, mainBot);
+      if (showRealTerrain) drawModelEdge(ctx, grid, x, y);
+    } else if (isPath) {
+      drawModelTerrain(ctx, grid, rview, x, y, mainBot);
+      if (showRealTerrain) drawRealTerrainOverlay(ctx, state.terrain, x, y, mainBot);
+    }
     if (isPath && state.maxHeightM) {
       drawCeiling(ctx, grid, showRealTerrain ? state.terrain : null, state.maxHeightM, x, y);
     }
@@ -506,7 +533,7 @@ export function renderGramet(host, grid, view, state = {}) {
     // (s. `path.js` `fetchGridForPath`) -- kein stiller Abbruch. Point-Modus
     // übergibt `state.pathStop` nie, hier also ohne Wirkung.
     if (state.pathStop) drawPathStopMarker(ctx, x, mainTop, mainBot, state.pathStop.reason);
-    if (!isPath) drawGround(ctx, grid, view, x, mainBot, stripH);
+    if (!isPath && !isNatural) drawGround(ctx, grid, view, x, mainBot, stripH);
 
     // Zeitachse direkt unter Hauptfläche/Bodenstreifen, darunter die Zeilen.
     const axisTop = mainBot + stripH;
@@ -538,6 +565,18 @@ export function renderGramet(host, grid, view, state = {}) {
 
     ctx.fillStyle = INK; ctx.font = "bold 12px system-ui, sans-serif"; ctx.textAlign = "left";
     ctx.fillText("GRAMET", x.left, 13);
+    if (isNatural) {
+      ctx.fillStyle = MUTED; ctx.font = "10px system-ui, sans-serif";
+      const note = "Illustration aus Modelldaten, einzelne Wolkenformen sind erfunden";
+      const fits = ctx.measureText(note).width < W - x.left - 62;
+      ctx.fillText(fits ? note : "Illustration, Wolkenformen erfunden", x.left + 58, 13);
+      const image = { left: x.left, top: mainTop, width: pw, height: mainH + stripH };
+      host.__gmReady = placeNatural(canvas, ctx, image, {
+        grid, view, terrain: showRealTerrain ? state.terrain : null, sea, towers: toggles.cb !== false,
+        posOf: D ? (f) => x.inv(M.l + f * pw) : null, fracOf: D ? (p) => (x(p) - M.l) / pw : null,
+        axisKey: state.profile?.dist ?? grid, width: pw, height: image.height, groundPx: stripH, zMin, zMax, dpr,
+      }, state.onLookError);
+    } else host.__gmReady = Promise.resolve();
 
     const axis = makeStickyAxis(canvas, W, H, dpr);
     const plot = document.createElement("div");
@@ -605,6 +644,26 @@ export function renderGramet(host, grid, view, state = {}) {
   host.__gmObserver = ro;
 
   return canvas;
+}
+
+// Naturbild UNTER das schon Gezeichnete legen ("destination-over"). Liegt es
+// fertig vor (Ebenenwechsel, Export), geschieht das sofort, sonst zeigt die
+// Fläche bis dahin ein schlichtes Himmelblau.
+function placeNatural(canvas, ctx, { left, top, width, height }, req, onError) {
+  const place = (img) => {
+    ctx.save();
+    ctx.globalCompositeOperation = "destination-over";
+    ctx.drawImage(img, left, top, width, height);
+    ctx.restore();
+    canvas.style.background = "";
+  };
+  const ready = natural?.cached(req);
+  if (ready) { place(ready); return Promise.resolve(); }
+  canvas.style.background = `linear-gradient(${DAY_COLOR}, ${DAY_COLOR}) ${left}px ${top}px / ${width}px ${height}px no-repeat`;
+  // Ein Redraw wirft die Zeichenfläche aus dem DOM: dann wartet niemand mehr
+  return loadNatural().then((m) => m.paint(req, () => canvas.isConnected))
+    .then((img) => { if (img) place(img); })
+    .catch((e) => { if (canvas.isConnected) { console.warn("[GRAMET] Naturansicht:", e); onError?.(e); } });
 }
 
 // Der linke Randstreifen (Höhenachse + Zeilenbeschriftung) wird als Kopie der
@@ -1117,6 +1176,39 @@ function drawRealTerrainOverlay(ctx, terrain, x, y, mainBot) {
   }
 }
 
+// Naturansicht: alles unterhalb des gezeichneten Bodens ausradieren, damit
+// Konturen und Windfiedern nicht über dem Gelände liegen.
+function clearGround(ctx, grid, terrain, x, y, top, bot) {
+  ctx.save();
+  ctx.beginPath(); ctx.rect(x.left, top, x.right - x.left, bot - top); ctx.clip();
+  ctx.globalCompositeOperation = "destination-out";
+  ctx.beginPath(); ctx.moveTo(x.left, bot);
+  for (let px = x.left; px <= x.right; px++) {
+    const p = x.inv(px), real = terrain ? interpSorted(terrain.pos, terrain.elevation, p) : NaN;
+    ctx.lineTo(px, y(Number.isFinite(real) ? real : interpAt(grid.pos, grid.elevation, p)));
+  }
+  ctx.lineTo(x.right, bot); ctx.closePath(); ctx.fill();
+  ctx.restore();
+}
+
+// Naturansicht mit echtem Gelände: die Modell-Orographie bleibt als Linie
+// sichtbar, denn auf sie beziehen sich alle Wolkenhöhen.
+function drawModelEdge(ctx, grid, x, y) {
+  const { pos, elevation } = grid, last = pos.length - 1;
+  const path = terrainEdgePath(pos, 0, last, (i) => y(elevation[i]), x);
+  ctx.save();
+  ctx.lineJoin = "round"; ctx.setLineDash([2, 4]);
+  ctx.strokeStyle = "rgba(0,0,0,0.45)"; ctx.lineWidth = 3; ctx.stroke(path);
+  ctx.strokeStyle = "rgba(255,255,255,0.9)"; ctx.lineWidth = 1.4; ctx.stroke(path);
+  ctx.setLineDash([]);
+  ctx.font = "600 9px system-ui, sans-serif"; ctx.textAlign = "right"; ctx.textBaseline = "bottom";
+  ctx.strokeStyle = "rgba(0,0,0,0.55)"; ctx.lineWidth = 2.5;
+  const at = [x(pos[last]) - 4, y(elevation[last]) - 3];
+  ctx.strokeText("Modellgelände", ...at);
+  ctx.fillStyle = "#fff"; ctx.fillText("Modellgelände", ...at);
+  ctx.restore();
+}
+
 // Max-Flughöhen-Deckellinie, terrainfolgend: dieselbe Optik wie
 // `crosssection.js`s `flightLine` (weißer Halo + `#b5179e` gestrichelt).
 // `maxHeightM` ist eine AGL-Angabe (`settings.maxHeight`) und zählt legal
@@ -1289,7 +1381,7 @@ function clipPolygonZ(poly, zMin, zMax) {
 // Gitterkante durchgehend erfüllen (z. B. Turbulenz schon zur ersten Stunde
 // oder am untersten Level), als geschlossene Polylinie zurückkommen, statt
 // dass `closePath()` sie mit einer geraden Linie quer durchs Bild schließt.
-function drawHazardArea(ctx, grid, hazardArr, styles, x, y) {
+function drawHazardArea(ctx, grid, hazardArr, styles, x, y, fillAlpha = "33") {
   const n = grid.times.length * grid.nk;
   const field = new Float32Array(n);
   for (let ix = 0; ix < n; ix++) field[ix] = HAZARD_LEVELS[hazardArr[ix]] || 0;
@@ -1311,7 +1403,7 @@ function drawHazardArea(ctx, grid, hazardArr, styles, x, y) {
         if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
       });
       ctx.closePath();
-      ctx.fillStyle = `${color}33`;
+      ctx.fillStyle = `${color}${fillAlpha}`;
       ctx.fill();
       ctx.setLineDash([4, 3]);
       ctx.strokeStyle = color; ctx.lineWidth = 1.4;

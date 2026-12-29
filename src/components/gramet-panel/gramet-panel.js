@@ -33,14 +33,19 @@
  * Panel-Body scrollt vertikal. Für ein angedocktes Fenster neben einer Karte
  * ist das der Unterschied zwischen lesbar und unbrauchbar.
  *
+ * ANSICHT: `look` "classic" (Default) oder "natural" (beleuchtete Wolken,
+ * Boden und Niederschlag als Bild, s. `gramet/natural/`; braucht WebGL2). Alle
+ * Ebenen-Schalter gelten in beiden. Im Path-Modus steuert „Gelände" auch den
+ * Boden der Naturansicht: an = echtes Gelände (`terrain`), aus = Modellgelände.
+ *
  * Darstellungs-Zustand (Höhenbereich, Ebenen-Sichtbarkeit, Flughöhe) lebt
  * ausschließlich in der Komponente; Persistenz (z. B. in
  * `localStorage`) ist Sache der Host-App -- dafür das `settingschange`-Event
  * beobachten und beim nächsten Öffnen die zuletzt gespeicherten Werte wieder
  * über `.update()`/die einzelnen Property-Setter hereinreichen.
  *
- * Events: `settingschange` (detail: `{ range, layers, xAxis }`, bei Klick auf
- * Höhenbereich-Umschalter oder Ebenen-Checkbox), `close` (Klick auf ×,
+ * Events: `settingschange` (detail: `{ range, layers, xAxis, look }`, bei Klick auf
+ * einen Umschalter oder eine Ebenen-Checkbox), `close` (Klick auf ×,
  * Host entscheidet, ob/wie das Panel verschwindet -- z. B. `hidden`; das
  * Attribut `no-close` blendet das × aus, wenn der Host anders schließt),
  * `poshover` (detail: `{ pos, index }` bzw. `{ pos: null }` beim Verlassen --
@@ -85,6 +90,10 @@ export class GrametPanelElement extends HTMLElement {
   #range = "full";
   // X-Achse im Path-Modus: "time" (verstrichene Zeit) | "dist" (Strecke).
   #xAxis = "time";
+  // Ansicht: "classic" | "natural"; #lookError = Grund, warum "natural" hier
+  // nicht geht (dann wird klassisch gezeichnet, die Wahl bleibt gemerkt).
+  #look = "classic";
+  #lookError = null;
   #exportNameParts = ["gramet"];
   #terrain = null;
   #pathStop = null;
@@ -121,6 +130,10 @@ export class GrametPanelElement extends HTMLElement {
           <button type="button" data-xaxis="time">Zeit</button>
           <button type="button" data-xaxis="dist">Strecke</button>
         </div>
+        <div class="range-toggle look-toggle" title="Darstellung: klassisches GRAMET oder beleuchtete Wolken">
+          <button type="button" data-look="classic">Klassisch</button>
+          <button type="button" data-look="natural">Natur</button>
+        </div>
         <button type="button" class="export-btn" title="Als PNG speichern">↓ PNG</button>
         <button type="button" class="close-btn" title="Schließen">×</button>
       </div>
@@ -152,6 +165,12 @@ export class GrametPanelElement extends HTMLElement {
       const btn = e.target.closest("button[data-xaxis]");
       if (!btn) return;
       this.xAxis = btn.dataset.xaxis;
+      this._emitChange();
+    });
+    root.querySelector(".look-toggle").addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-look]");
+      if (!btn) return;
+      this.look = btn.dataset.look;
       this._emitChange();
     });
     root.querySelector(".export-btn").addEventListener("click", () => this.exportPng());
@@ -190,6 +209,16 @@ export class GrametPanelElement extends HTMLElement {
   get xAxis() { return this.#xAxis; }
   set xAxis(v) {
     this.#xAxis = v === "dist" ? "dist" : "time";
+    this._syncRangeButtons();
+    this._render();
+  }
+
+  /** Ansicht: "classic" (Default) oder "natural". Kann der Browser die
+   *  Naturansicht nicht zeichnen, bleibt der Chart klassisch und der Knopf ist
+   *  gesperrt; der Wert selbst bleibt, damit die Host-App ihn nicht verliert. */
+  get look() { return this.#look; }
+  set look(v) {
+    this.#look = v === "natural" ? "natural" : "classic";
     this._syncRangeButtons();
     this._render();
   }
@@ -305,12 +334,15 @@ export class GrametPanelElement extends HTMLElement {
   get exportNameParts() { return this.#exportNameParts; }
   set exportNameParts(parts) { this.#exportNameParts = Array.isArray(parts) ? parts : ["gramet"]; }
 
-  exportPng() {
+  async exportPng() {
+    // Naturansicht: das Bild muss fertig sein, dann kommt es unten aus dem Zwischenspeicher
+    await this._bodyEl.__gmReady;
+    const parts = this._shownLook() === "natural" ? [...this.#exportNameParts, "natur"] : this.#exportNameParts;
     // Export immer im Tag-Look: kurz tags zeichnen, abgreifen (toBlob nimmt
     // den Stand beim Aufruf), danach im aktuellen Modus neu zeichnen
     withDayTheme(() => {
       this._render();
-      if (this.#canvas) exportGrametPng(this.#canvas, this.#exportNameParts);
+      if (this.#canvas) exportGrametPng(this.#canvas, parts);
     });
     this._render();
   }
@@ -318,7 +350,7 @@ export class GrametPanelElement extends HTMLElement {
   /** Mehrere Properties in einem Rutsch setzen -- ein einziger Redraw statt
    *  einem pro Einzel-Setter (relevant beim Öffnen/bei Datenwechsel, wo
    *  Grid, Flughöhe, Höhenbereich und Ebenen zusammen aktualisiert werden). */
-  update({ grid, maxHeight, range, layers, subtitle, exportNameParts, terrain, pathStop, profile, sea, zoomLabel, minMainHeight, xAxis } = {}) {
+  update({ grid, maxHeight, range, layers, subtitle, exportNameParts, terrain, pathStop, profile, sea, zoomLabel, minMainHeight, xAxis, look } = {}) {
     this.#loading = null;
     this.busy = null;
     if (zoomLabel !== undefined) this.zoomLabel = zoomLabel;
@@ -348,6 +380,10 @@ export class GrametPanelElement extends HTMLElement {
       this.#xAxis = xAxis === "dist" ? "dist" : "time";
       this._syncRangeButtons();
     }
+    if (look !== undefined) {
+      this.#look = look === "natural" ? "natural" : "classic";
+      this._syncRangeButtons();
+    }
     if (layers) {
       for (const key of LAYER_KEYS) {
         if (key in layers) this._layerCheckbox(key).checked = !!layers[key];
@@ -369,13 +405,20 @@ export class GrametPanelElement extends HTMLElement {
     this.shadowRoot.querySelectorAll(".xaxis-toggle button").forEach((b) => {
       b.classList.toggle("active", b.dataset.xaxis === this.#xAxis);
     });
+    this.shadowRoot.querySelectorAll(".look-toggle button").forEach((b) => {
+      b.classList.toggle("active", b.dataset.look === this._shownLook());
+      b.disabled = b.dataset.look === "natural" && !!this.#lookError;
+      b.title = b.disabled ? `Hier nicht möglich: ${this.#lookError}` : "";
+    });
   }
+
+  _shownLook() { return this.#lookError ? "classic" : this.#look; }
 
   _emitChange() {
     this.dispatchEvent(new CustomEvent("settingschange", {
       bubbles: true,
       composed: true,
-      detail: { range: this.#range, layers: this.layers, xAxis: this.#xAxis },
+      detail: { range: this.#range, layers: this.layers, xAxis: this.#xAxis, look: this.#look },
     }));
   }
 
@@ -423,6 +466,12 @@ export class GrametPanelElement extends HTMLElement {
       layerToggles: this.layers,
       minMainH: this.#minMainHeight ?? undefined,
       onRedraw: (canvas) => { this.#canvas = canvas; },
+      look: this._shownLook(),
+      onLookError: (e) => {
+        this.#lookError = e?.message || String(e);
+        this._syncRangeButtons();
+        this._render();
+      },
     });
     // Ein vor dem ersten Chart gesetzter Cursor (Host-App synchronisiert schon,
     // während die Daten noch laden) hat noch kein Overlay gefunden -- jetzt

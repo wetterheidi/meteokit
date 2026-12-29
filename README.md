@@ -80,6 +80,7 @@ intern und darf sich jederzeit ändern — auch wenn die Datei im Repo sichtbar 
 | `meteokit/wwsymbols` | WMO-Wettersymbole als SVG-Markup: `wxSymbolMarkup`, `placeWxSymbol`, `wxHazardGlyph`, `wmoWeatherCodeToWx`, `wmoWeatherCategory` |
 | `meteokit/froestl` | `froestl(profil)`, `profileFromLevels`, `froestlClass`, `FROESTL_CLASSES` — Fröstl-Parameter (−SHRA … +TSRAGR) aus EL vom CCL und Mächtigkeit über 0 °C, Portierung aus dem tlogp (`sounding_data`), mit CCL, EL, Auslösetemperatur. EL = unterster Nulldurchgang, anders als im GRAMET. Braucht alle Modelllevel; auf Druckflächen stimmt die Stufe nur in rund zwei Dritteln der Fälle |
 | `meteokit/precipphase` | `precipPhase`, `rainProbability`, `codePhase`, `rhFromDewpoint`, `sleetMetar` (METAR-Kürzel → RASN/SNRA) — Niederschlagsphase am Boden (Regen, Schneeregen, Schnee, gefrierend, Gewitter) aus Wettercode plus 2-m-Temperatur und -Feuchte nach Koistinen & Saltikoff (1998); ICON hat keinen Schneeregen-Code. Schneeschauer (85/86) bleiben beim Code |
+| `meteokit/gramet/natural` | `buildFields`, `createRenderer`, `precipByHour` — Bausteine der Naturansicht für Testseiten (droneforecast `debug/gramet-natur.html`). Apps nutzen `look` am Panel. |
 | `meteokit/airspace` | `createAirspaceOverlay(L, options)` — Leaflet-Overlay für openAIP-Lufträume über den eigenen Cache-Server (s. `tools/airspace-cache/`) |
 
 Die Frontenanalyse (bis 2026-10-14 `meteokit/fronts` und `tools/fronts/`) liegt
@@ -139,7 +140,7 @@ panel.update({
   profile: { pos: posOfPath(waypoints), z: waypoints.map((w) => w.z) },
 });
 
-panel.addEventListener("settingschange", (e) => save(e.detail)); // { range, layers, xAxis }
+panel.addEventListener("settingschange", (e) => save(e.detail)); // { range, layers, xAxis, look }
 panel.addEventListener("close", () => host.hidden = true);
 ```
 
@@ -148,6 +149,16 @@ Darstellungszustand lebt in der Komponente; **Persistenz ist Sache der Host-App*
 
 Das Attribut `no-close` blendet das × aus, wenn der Host anders schließt (z. B.
 als cockpit-Fenster mit eigenem Reiter).
+
+Ansicht: Umschalter „Klassisch | Natur" im Kopf (`look: "classic" | "natural"`,
+in `update()` und im `settingschange`-Detail; Default klassisch). „Natur"
+zeichnet Himmel, Wolken, Niederschlag und Boden als beleuchtetes Bild (WebGL2,
+wird erst beim Umschalten nachgeladen), alles andere bleibt gleich; die
+Höhenachse ist dort immer linear. Im Path-Modus wählt der Schalter „Gelände"
+den gezeichneten Boden: an = echtes Gelände (`terrain`), aus = Modellgelände.
+Ohne WebGL2 bleibt der Chart klassisch und der Knopf ist gesperrt. Einzelne
+Wolkenformen sind erfunden, der Chart sagt das selbst. Wer die Wahl behalten
+will, speichert `look` mit und gibt es über `update()` zurück.
 
 Path-Modus-Extras: Umschalter „Zeit | Strecke" im Kopf (`xAxis: "time" |
 "dist"`, in `update()` und im `settingschange`-Detail); die Strecke kommt aus

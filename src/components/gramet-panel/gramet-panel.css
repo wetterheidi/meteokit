@@ -100,6 +100,8 @@
 /* Zeit/Strecke-Umschalter: nur im Path-Modus (Punkt-Modus hat nur Zeit). */
 .xaxis-toggle { display: none; margin-left: 6px; }
 :host([path]) .xaxis-toggle { display: inline-flex; }
+.look-toggle { margin-left: 6px; }
+.range-toggle button:disabled { opacity: 0.45; cursor: not-allowed; }
 .export-btn:hover, .close-btn:hover { color: var(--wh-text, #0b0b0b); }
 
 /* Body/Canvas -- Klassennamen (.gm-plot/.gm-canvas/.gm-axis/.gm-tip) werden
