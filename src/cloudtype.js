@@ -94,6 +94,11 @@ const CONV_MIN = 0.5;
 const CONV_KIND = { cb: 1.0, tcu: 0.85, none: 0.6 };
 /** Thermisch ausgelöster flacher Cumulus (CCL bis verdünntes EL). */
 const CONV_SHALLOW = 0.5;
+/** Ab dieser größten Bedeckung (%) im Quellbereich ist es kein flacher Cumulus
+ *  mehr, sondern eine Schichtwolke: In Nebel und Hochnebel liegt das
+ *  Kondensationsniveau am Boden oder in der Decke, die Auslösung ist dann
+ *  trivial erfüllt. Geschätzt, nicht kalibriert. */
+const SHALLOW_COVER_MAX = 85;
 /** Aufwind (m/s), ab dem der Level-Beitrag beginnt bzw. voll ist. */
 const W_START = 0.5;
 const W_FULL = 2.5;
@@ -448,7 +453,12 @@ export function classifyClouds(v, surf, geom, n, convection = null) {
     if (Number.isFinite(cc.tropopause[i])) stats.tropopause++;
     const shallow = !cb && pc && Number.isFinite(pc.taC) && pc.tSfcC >= pc.taC - TRIGGER_EXCESS_K
       && Number.isFinite(pc.cclZ) && pc.elZDiluted > pc.cclZ;
-    if (shallow) stats.shallow++;
+    // Bereich des flachen Cumulus und seine größte Bedeckung (s. SHALLOW_COVER_MAX)
+    const inShallow = (z) => shallow && z >= pc.cclZ - 100 && z <= pc.elZDiluted + 200;
+    let shallowCover = 0;
+    for (let k = 0; k < nk; k++) if (inShallow(grid.z[o + k])) shallowCover = Math.max(shallowCover, v.cloud_cover[o + k] || 0);
+    const cumulus = shallow && shallowCover < SHALLOW_COVER_MAX;
+    if (cumulus) stats.shallow++;
     for (let k = 0; k < nk; k++) thE[k] = thetaE(v.temperature[o + k], v.specific_humidity[o + k], geom.p[o + k]);
 
     for (let k = 0; k < nk; k++) {
@@ -461,7 +471,7 @@ export function classifyClouds(v, surf, geom, n, convection = null) {
 
       let c = 0;
       if (cb && zAgl >= cb.base - 100 && zAgl <= cb.top + 300) c = CONV_KIND[cb.kind] ?? CONV_KIND.none;
-      else if (shallow && zAgl >= pc.cclZ - 100 && zAgl <= pc.elZDiluted + 200) c = CONV_SHALLOW;
+      else if (cumulus && inShallow(zAgl)) c = CONV_SHALLOW;
       const w = v.wind_w?.[ix];
       if (Number.isFinite(w) && w > W_START) {
         const k0 = Math.max(0, k - 1), k1 = Math.min(nk - 1, k + 1);

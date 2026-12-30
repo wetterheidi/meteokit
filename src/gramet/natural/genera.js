@@ -9,11 +9,6 @@ import { convectionColumns } from "../derive.js";
 
 const smooth = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 const FLOOR_RADIUS_M = 10000; // Umkreis für den Talboden, wie in cloudtype.js
-/** Thermischer flacher Cumulus (Konvektivität 0,5) mit so viel Bedeckung ist
- *  keiner: Bei Nebel und Hochnebel liegt das Kondensationsniveau am Boden, die
- *  Auslösung ist dann trivial erfüllt. Zwischen beiden Werten gleitend. */
-const CU_COVER = [0.6, 0.85];
-
 /** Schleier nur, wo auch DIESE Höhe (fast) geschlossen ist. Die Diagnose vergibt
  *  ihn je Schicht; der lockere Ober- und Unterrand würde sonst zur vollen Decke
  *  und der Querschnitt zeigte mehr Wolke, als das Modell dort hat. */
@@ -52,16 +47,16 @@ export function cloudForms(grid, view) {
     const o = i * nk;
     out.layers.push(r.layers[i].map((L) => {
       const base = L.base - orog[i], top = L.top - orog[i], depth = top - base;
-      let short = GENERA[L.genus].short, peak = -1, thermal = 0;
+      const { short, name } = GENERA[L.genus];
+      let peak = -1;
       const ks = [];
       for (let k = 0; k < nk; k++) if (grid.z[o + k] >= base && grid.z[o + k] <= top) { ks.push(k); if (peak < 0 || out.cf[o + k] > out.cf[o + peak]) peak = k; }
-      if (peak < 0) return { short, name: GENERA[L.genus].name, base, top };
+      if (peak < 0) return { short, name, base, top };
       const max = out.cf[o + peak], cf0 = ks.map((k) => out.cf[o + k]);
-      if (L.conv < 0.6) thermal = smooth(CU_COVER[0], CU_COVER[1], max);
       ks.forEach((k, n) => {
         const ix = o + k;
         // Oben vereiste Quellwolken fasern aus
-        const cu = smooth(0.3, 0.5, r.conv[ix]) * (1 - thermal) * (1 - 0.7 * smooth(0.85, 1, r.ice[ix]));
+        const cu = smooth(0.3, 0.5, r.conv[ix]) * (1 - 0.7 * smooth(0.85, 1, r.ice[ix]));
         out.cu[ix] = cu;
         out.kind[ix] = (r.sheet[ix] * smooth(DECK_COVER[0], DECK_COVER[1], cf0[n]) - Math.min(1, r.cell[ix] / 0.8)) * (1 - cu);
         const cells = 1 - smooth(Math.log2(600), Math.log2(1600), Math.log2(Math.max(1, r.elem[ix] * 6000)));
@@ -69,8 +64,7 @@ export function cloudForms(grid, view) {
         out.base[ix] = base;
         if (k < peak) out.cf[ix] = cf0[n] + (max - cf0[n]) * cu;
       });
-      if (short === "Cu" && thermal > 0.5) short = base < 400 && depth <= 1000 ? "St" : "Sc";
-      return { short, name: GENERA.find((g) => g.short === short).name, base, top };
+      return { short, name, base, top };
     }));
   }
   cache.set(grid, out);
